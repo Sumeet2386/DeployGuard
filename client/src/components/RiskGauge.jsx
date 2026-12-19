@@ -1,26 +1,41 @@
 export function RiskGauge({ score, decision }) {
   const color =
     decision === 'Ready'
-      ? '#10b981'
+      ? 'var(--ready)'
       : decision === 'Conditional'
-      ? '#f59e0b'
-      : '#ef4444';
+      ? 'var(--conditional)'
+      : 'var(--blocked)';
 
   const clamped = Math.min(100, Math.max(0, score));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontSize: 44, fontWeight: 800, color, lineHeight: 1 }}>
-          {clamped}
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+          <span
+            className="mono"
+            style={{
+              fontSize: 38,
+              fontWeight: 800,
+              color,
+              lineHeight: 1,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {clamped}
+          </span>
+          <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>/ 100 risk</span>
+        </div>
+        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+          0–30 Ready · 31–65 Conditional · 66+ Blocked
         </span>
-        <span style={{ color: 'var(--text-muted)', fontSize: 16 }}>/ 100</span>
       </div>
+
       <div
         style={{
-          height: 10,
-          borderRadius: 999,
-          background: 'var(--bg)',
+          height: 8,
+          borderRadius: 4,
+          background: 'var(--bg-elevated)',
           border: '1px solid var(--border)',
           overflow: 'hidden',
         }}
@@ -30,11 +45,10 @@ export function RiskGauge({ score, decision }) {
             width: `${clamped}%`,
             height: '100%',
             background: color,
-            transition: 'width 0.3s ease',
+            transition: 'width 0.25s ease',
           }}
         />
       </div>
     </div>
   );
 }
-

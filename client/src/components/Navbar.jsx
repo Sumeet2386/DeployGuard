@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ShieldCheck, LogOut, PlusCircle, LayoutDashboard } from 'lucide-react';
+import { Shield, LogOut, Plus, LayoutGrid } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function Navbar() {
@@ -18,8 +18,7 @@ export function Navbar() {
     <header
       style={{
         borderBottom: '1px solid var(--border)',
-        background: 'rgba(11, 16, 32, 0.9)',
-        backdropFilter: 'blur(8px)',
+        background: '#ffffff',
         position: 'sticky',
         top: 0,
         zIndex: 20,
@@ -28,7 +27,7 @@ export function Navbar() {
       <div
         className="container"
         style={{
-          height: 64,
+          height: 56,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -37,42 +36,70 @@ export function Navbar() {
       >
         <Link
           to={user ? '/dashboard' : '/'}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 18 }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            fontWeight: 700,
+            fontSize: 15,
+            letterSpacing: '-0.02em',
+          }}
         >
-          <ShieldCheck size={24} color="#3b82f6" />
+          <span
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 6,
+              background: '#18181b',
+              color: '#ffffff',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Shield size={15} />
+          </span>
           <span>DeployGuard</span>
         </Link>
 
         {user ? (
-          <nav style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <nav style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Link
               to="/dashboard"
               className={`btn ${isActive('/dashboard') ? 'btn-primary' : 'btn-secondary'}`}
             >
-              <LayoutDashboard size={16} />
-              Dashboard
+              <LayoutGrid size={14} />
+              Overview
             </Link>
             <Link
               to="/scan"
               className={`btn ${isActive('/scan') ? 'btn-primary' : 'btn-secondary'}`}
             >
-              <PlusCircle size={16} />
-              New Assessment
+              <Plus size={14} />
+              New Scan
             </Link>
-            <span style={{ color: 'var(--text-muted)', fontSize: 13, marginLeft: 4 }}>
+            <span
+              style={{
+                color: 'var(--text-muted)',
+                fontSize: 12,
+                paddingLeft: 8,
+                borderLeft: '1px solid var(--border)',
+                marginLeft: 4,
+              }}
+            >
               {user.name}
             </span>
             <button onClick={handleLogout} className="btn btn-secondary" title="Log out">
-              <LogOut size={16} />
+              <LogOut size={14} />
             </button>
           </nav>
         ) : (
-          <nav style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <nav style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Link to="/login" className="btn btn-secondary">
-              Login
+              Sign in
             </Link>
             <Link to="/register" className="btn btn-primary">
-              Get Started
+              Get started
             </Link>
           </nav>
         )}
@@ -80,4 +107,3 @@ export function Navbar() {
     </header>
   );
 }
-

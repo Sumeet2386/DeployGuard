@@ -125,7 +125,7 @@ export function ReportPage() {
               {assessment.scoreDelta !== null && (
                 <span style={{ marginLeft: 10, fontWeight: 600 }}>
                   · Delta vs. previous scan:{' '}
-                  <span style={{ color: assessment.scoreDelta <= 0 ? '#34d399' : '#f87171' }}>
+                  <span style={{ color: assessment.scoreDelta <= 0 ? 'var(--ready)' : 'var(--blocked)' }}>
                     {assessment.scoreDelta > 0 ? `+${assessment.scoreDelta}` : assessment.scoreDelta}
                   </span>
                 </span>
@@ -141,7 +141,7 @@ export function ReportPage() {
         <section className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Cpu size={18} color="#3b82f6" />
+              <Cpu size={16} color="#18181b" />
               <h2 style={{ fontSize: 17 }}>Risk Explanation</h2>
             </div>
             <span className="badge badge-neutral">{assessment.aiSource}</span>
@@ -151,7 +151,7 @@ export function ReportPage() {
 
         <section className="card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <Layers size={18} color="#3b82f6" />
+            <Layers size={16} color="#18181b" />
             <h2 style={{ fontSize: 17 }}>Impacted Components</h2>
           </div>
           {assessment.impactedComponents?.length > 0 ? (
@@ -176,7 +176,7 @@ export function ReportPage() {
               ))}
             </ul>
           ) : (
-            <p style={{ fontSize: 13, color: '#34d399' }}>All checks passed. Ready to deploy.</p>
+            <p style={{ fontSize: 13, color: 'var(--ready)' }}>All checks passed. Ready to deploy.</p>
           )}
         </section>
       </div>
@@ -325,11 +325,11 @@ export function ReportPage() {
                     {f.description}
                   </p>
                   {f.affectedFiles?.length > 0 && (
-                    <p style={{ fontSize: 12, color: '#93c5fd', marginBottom: 6 }}>
+                    <p className="mono" style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>
                       Files: {f.affectedFiles.join(', ')}
                     </p>
                   )}
-                  <p style={{ fontSize: 13, color: '#6ee7b7' }}>
+                  <p style={{ fontSize: 13, color: '#047857', fontWeight: 500 }}>
                     Recommendation: {f.recommendation}
                   </p>
                 </div>

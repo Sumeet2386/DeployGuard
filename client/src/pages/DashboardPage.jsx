@@ -163,7 +163,7 @@ export function DashboardPage() {
         </div>
         <div className="card">
           <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Blocked Releases</div>
-          <div style={{ fontSize: 30, fontWeight: 800, color: '#f87171', marginTop: 4 }}>
+          <div style={{ fontSize: 30, fontWeight: 800, color: 'var(--blocked)', marginTop: 4 }}>
             {blockedCount}
           </div>
         </div>
@@ -177,7 +177,7 @@ export function DashboardPage() {
         <div className="grid-2">
           <section className="card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-              <FolderGit2 size={18} color="#3b82f6" />
+              <FolderGit2 size={16} color="#18181b" />
               <h2 style={{ fontSize: 18 }}>Projects</h2>
             </div>
 
@@ -228,7 +228,7 @@ export function DashboardPage() {
 
           <section className="card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-              <History size={18} color="#3b82f6" />
+              <History size={16} color="#18181b" />
               <h2 style={{ fontSize: 18 }}>Recent Assessment History</h2>
             </div>
 

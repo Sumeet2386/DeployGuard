@@ -44,7 +44,7 @@ export function WhatIfSimulator({ assessment }) {
   const reduction = simulation ? simulation.scoreReduction : 0;
 
   return (
-    <div className="card" style={{ borderColor: '#2d4270' }}>
+    <div className="card" style={{ borderColor: 'var(--border-strong)' }}>
       <div
         style={{
           display: 'flex',
@@ -56,7 +56,7 @@ export function WhatIfSimulator({ assessment }) {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Sliders size={20} color="#3b82f6" />
+          <Sliders size={18} color="#18181b" />
           <div>
             <h3 style={{ fontSize: 17 }}>What-If Simulator</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
@@ -90,7 +90,7 @@ export function WhatIfSimulator({ assessment }) {
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
             <span style={{ fontSize: 28, fontWeight: 800 }}>{previewScore}/100</span>
             {reduction > 0 && (
-              <span style={{ color: '#34d399', fontSize: 13, fontWeight: 600 }}>
+              <span style={{ color: 'var(--ready)', fontSize: 13, fontWeight: 600 }}>
                 -{reduction} pts improved
               </span>
             )}

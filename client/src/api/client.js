@@ -44,7 +44,6 @@ export const api = {
   // Auth
   register: (body) => request('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
   login: (body) => request('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
-  demoLogin: () => request('/auth/demo', { method: 'POST' }),
   me: () => request('/auth/me'),
 
   // GitHub
@@ -70,11 +69,6 @@ export const api = {
   analyzeRelease: (body) =>
     request('/assessments/analyze', { method: 'POST', body: JSON.stringify(body) }),
   getAssessment: (id) => request(`/assessments/${id}`),
-  simulateAssessment: (id, body) =>
-    request(`/assessments/${id}/simulate`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }),
   deleteAssessment: (id) => request(`/assessments/${id}`, { method: 'DELETE' }),
 };
 

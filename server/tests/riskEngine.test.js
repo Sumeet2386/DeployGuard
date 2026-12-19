@@ -3,10 +3,41 @@ import {
   computeWeightedScore,
   evaluateReleaseRisk,
   getDecisionFromScore,
-  simulateWhatIf,
 } from '../src/services/riskEngine.js';
-import { getSampleReleaseContext, parseRepoIdentifier } from '../src/services/githubService.js';
-import { analyzeDependencies } from '../src/services/analyzers/dependencyAnalyzer.js';
+import { parseRepoIdentifier } from '../src/services/githubService.js';
+
+const RISKY_RELEASE_FIXTURE = {
+  files: [
+    { filename: 'src/payments/stripeWebhook.js', status: 'modified', additions: 145, deletions: 62 },
+    { filename: 'src/auth/tokenMiddleware.js', status: 'modified', additions: 34, deletions: 12 },
+    {
+      filename: 'db/migrations/20261219_add_billing_ledger.sql',
+      status: 'added',
+      additions: 48,
+      deletions: 0,
+      patch: '+ ALTER TABLE invoices ADD COLUMN ledger_status VARCHAR(32) NOT NULL;',
+    },
+    {
+      filename: 'package.json',
+      status: 'modified',
+      additions: 4,
+      deletions: 1,
+      patch: '- "stripe": "^14.0.0",\n+ "stripe": "^17.2.0",',
+    },
+    { filename: '.env.example', status: 'modified', additions: 2, deletions: 0 },
+  ],
+  stats: { filesChanged: 5, additions: 233, deletions: 75 },
+  workflowRuns: [{ name: 'CI / Payment Tests', status: 'completed', conclusion: 'failure' }],
+};
+
+const SAFE_RELEASE_FIXTURE = {
+  files: [
+    { filename: 'client/src/components/PricingFAQ.jsx', status: 'modified', additions: 18, deletions: 9 },
+    { filename: 'client/src/components/PricingFAQ.test.jsx', status: 'modified', additions: 14, deletions: 2 },
+  ],
+  stats: { filesChanged: 2, additions: 32, deletions: 11 },
+  workflowRuns: [{ name: 'CI / Build & Test', status: 'completed', conclusion: 'success' }],
+};
 
 describe('parseRepoIdentifier', () => {
   it('parses GitHub HTTPS URLs and owner/repo strings', () => {
@@ -20,66 +51,10 @@ describe('parseRepoIdentifier', () => {
   });
 });
 
-describe('analyzeDependencies', () => {
-  it('flags major version upgrade in package.json patch as high severity', () => {
-    const files = [
-      {
-        filename: 'package.json',
-        status: 'modified',
-        additions: 1,
-        deletions: 1,
-        changes: 2,
-        patch: '+ "stripe": "^17.2.0",\n- "stripe": "^14.0.0",',
-      },
-    ];
-    const result = analyzeDependencies({ files });
-    const majorUpgrade = result.findings.find((f) => f.id === 'deps-major-version-upgrade');
-    expect(majorUpgrade).toBeDefined();
-    expect(majorUpgrade.severity).toBe('high');
-    expect(majorUpgrade.points).toBe(25);
-    expect(majorUpgrade.title).toBe('Major dependency version upgrade detected');
-  });
-
-  it('does not flag minor or patch version changes', () => {
-    const files = [
-      {
-        filename: 'package.json',
-        status: 'modified',
-        additions: 1,
-        deletions: 1,
-        changes: 2,
-        patch: '+ "stripe": "^14.2.0",\n- "stripe": "^14.0.0",',
-      },
-    ];
-    const result = analyzeDependencies({ files });
-    const majorUpgrade = result.findings.find((f) => f.id === 'deps-major-version-upgrade');
-    expect(majorUpgrade).toBeUndefined();
-  });
-
-  it('does not flag when no package.json patch present', () => {
-    const files = [
-      {
-        filename: 'src/main.js',
-        status: 'modified',
-        additions: 10,
-        deletions: 5,
-        changes: 15,
-        patch: '+ console.log("hello");',
-      },
-    ];
-    const result = analyzeDependencies({ files });
-    const majorUpgrade = result.findings.find((f) => f.id === 'deps-major-version-upgrade');
-    expect(majorUpgrade).toBeUndefined();
-  });
-});
-
 describe('riskEngine', () => {
   it('scores risky production payment hotfix as Not Ready', () => {
-    const sample = getSampleReleaseContext('payment-hotfix-risky');
     const result = evaluateReleaseRisk({
-      files: sample.files,
-      stats: sample.stats,
-      workflowRuns: sample.workflowRuns,
+      ...RISKY_RELEASE_FIXTURE,
       environment: 'production',
       rollbackPlanProvided: false,
       rollbackNotes: '',
@@ -94,11 +69,8 @@ describe('riskEngine', () => {
   });
 
   it('scores safe UI release with passing CI and rollback plan as Ready', () => {
-    const sample = getSampleReleaseContext('safe-ui-release');
     const result = evaluateReleaseRisk({
-      files: sample.files,
-      stats: sample.stats,
-      workflowRuns: sample.workflowRuns,
+      ...SAFE_RELEASE_FIXTURE,
       environment: 'staging',
       rollbackPlanProvided: true,
       rollbackNotes: 'Revert commit on staging branch.',
@@ -109,28 +81,72 @@ describe('riskEngine', () => {
     expect(result.findings).toHaveLength(0);
   });
 
-  it('applies environment multipliers and simulates what-if reductions accurately', () => {
+  it('applies environment multipliers accurately', () => {
     expect(computeWeightedScore(50, 'development')).toBe(38);
     expect(computeWeightedScore(50, 'staging')).toBe(50);
     expect(computeWeightedScore(50, 'production')).toBe(60);
     expect(getDecisionFromScore(25)).toBe('Ready');
     expect(getDecisionFromScore(45)).toBe('Conditional');
     expect(getDecisionFromScore(80)).toBe('Not Ready');
+  });
 
-    const sample = getSampleReleaseContext('payment-hotfix-risky');
-    const evaluated = evaluateReleaseRisk({
-      files: sample.files,
-      stats: sample.stats,
-      workflowRuns: sample.workflowRuns,
+  it('detects major dependency version upgrades as high severity', () => {
+    const result = evaluateReleaseRisk({
+      files: [
+        {
+          filename: 'package.json',
+          status: 'modified',
+          additions: 1,
+          deletions: 1,
+          patch: '-    "stripe": "^14.0.0",\n+    "stripe": "^17.2.0",',
+        },
+      ],
+      stats: { filesChanged: 1, additions: 1, deletions: 1 },
+      workflowRuns: [{ name: 'CI', status: 'completed', conclusion: 'success' }],
       environment: 'production',
-      rollbackPlanProvided: false,
+      rollbackPlanProvided: true,
+      rollbackNotes: 'Rollback ready',
     });
 
-    const allIds = evaluated.findings.map((f) => f.id);
-    const sim = simulateWhatIf(evaluated.findings, allIds, 'production');
-    expect(sim.simulatedRiskScore).toBe(0);
-    expect(sim.simulatedDecision).toBe('Ready');
-    expect(sim.scoreReduction).toBe(evaluated.riskScore);
+    const majorFinding = result.findings.find((f) => f.id === 'deps-major-version-upgrade');
+    expect(majorFinding).toBeDefined();
+    expect(majorFinding.severity).toBe('high');
+    expect(majorFinding.points).toBe(25);
+  });
+
+  it('does not flag minor/patch dependency upgrades as major', () => {
+    const result = evaluateReleaseRisk({
+      files: [
+        {
+          filename: 'package.json',
+          status: 'modified',
+          additions: 1,
+          deletions: 1,
+          patch: '-    "express": "^4.18.0",\n+    "express": "^4.21.2",',
+        },
+      ],
+      stats: { filesChanged: 1, additions: 1, deletions: 1 },
+      workflowRuns: [{ name: 'CI', status: 'completed', conclusion: 'success' }],
+      environment: 'production',
+      rollbackPlanProvided: true,
+      rollbackNotes: 'Rollback ready',
+    });
+
+    const majorFinding = result.findings.find((f) => f.id === 'deps-major-version-upgrade');
+    expect(majorFinding).toBeUndefined();
+  });
+
+  it('handles missing patch gracefully in package.json', () => {
+    const result = evaluateReleaseRisk({
+      files: [{ filename: 'package.json', status: 'modified', additions: 1, deletions: 1 }],
+      stats: { filesChanged: 1, additions: 1, deletions: 1 },
+      workflowRuns: [{ name: 'CI', status: 'completed', conclusion: 'success' }],
+      environment: 'production',
+      rollbackPlanProvided: true,
+      rollbackNotes: 'Rollback ready',
+    });
+
+    const majorFinding = result.findings.find((f) => f.id === 'deps-major-version-upgrade');
+    expect(majorFinding).toBeUndefined();
   });
 });
-

@@ -73,29 +73,6 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
   }
 });
 
-router.post('/demo', async (_req, res, next) => {
-  try {
-    const demoEmail = 'demo@deployguard.dev';
-    let user = await User.findOne({ email: demoEmail }).select('+githubAccessToken');
-    if (!user) {
-      const passwordHash = await bcrypt.hash('DemoPass123!', 10);
-      user = await User.create({
-        name: 'Demo Release Engineer',
-        email: demoEmail,
-        passwordHash,
-      });
-    }
-
-    const token = signToken(user._id);
-    return res.json({
-      success: true,
-      data: { token, user: formatUser(user) },
-    });
-  } catch (err) {
-    return next(err);
-  }
-});
-
 router.get('/me', protect, async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select('+githubAccessToken');

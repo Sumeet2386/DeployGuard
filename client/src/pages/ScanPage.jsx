@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Github, Play, Sparkles, KeyRound, CheckCircle2 } from 'lucide-react';
+import { Github, Play, KeyRound, CheckCircle2 } from 'lucide-react';
 import { api } from '../api/client.js';
 
 export function ScanPage() {
@@ -121,24 +121,6 @@ export function ScanPage() {
     }
   };
 
-  const runPreset = async (presetId, presetEnv, hasRollback) => {
-    setError('');
-    setLoading(true);
-    try {
-      const data = await api.analyzeRelease({
-        presetId,
-        environment: presetEnv,
-        rollbackPlanProvided: hasRollback,
-        rollbackNotes: hasRollback ? 'Revert tag v2.3.9 via ArgoCD rollback.' : '',
-      });
-      navigate(`/assessments/${data.assessment._id}`);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <main className="container" style={{ maxWidth: 880, paddingTop: 32, paddingBottom: 64 }}>
       <h1 style={{ fontSize: 28, fontWeight: 800, marginBottom: 6 }}>New Deployment Assessment</h1>
@@ -156,35 +138,6 @@ export function ScanPage() {
           {info}
         </div>
       )}
-
-      {/* Quick Demo Presets */}
-      <section className="card" style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <Sparkles size={18} color="#3b82f6" />
-          <h2 style={{ fontSize: 16 }}>Instant Sample Scenarios (Zero GitHub Setup)</h2>
-        </div>
-        <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 12 }}>
-          Test all 6 analyzers and the What-If Simulator immediately with realistic release snapshots:
-        </p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => runPreset('payment-hotfix-risky', 'production', false)}
-            className="btn btn-danger"
-          >
-            Simulate Risky Payment Release (Production)
-          </button>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => runPreset('safe-ui-release', 'staging', true)}
-            className="btn btn-secondary"
-          >
-            Simulate Safe UI Release (Staging)
-          </button>
-        </div>
-      </section>
 
       {/* GitHub Connection Card */}
       <section className="card" style={{ marginBottom: 20 }}>

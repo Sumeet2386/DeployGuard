@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -55,7 +54,7 @@ export function AuthPage({ mode = 'login' }) {
         <p style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 20 }}>
           {isRegister
             ? 'Start tracking projects and evaluating deployment risks.'
-            : 'Access your projects, assessment history, and What-If Simulator.'}
+            : 'Sign in to access your projects, assessment history, and release scans.'}
         </p>
 
         {error && (
@@ -109,20 +108,6 @@ export function AuthPage({ mode = 'login' }) {
             {loading ? 'Please wait...' : isRegister ? 'Create Account' : 'Sign In'}
           </button>
         </form>
-
-        <div style={{ margin: '18px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
-          OR
-        </div>
-
-        <button
-          type="button"
-          onClick={handleDemoLogin}
-          disabled={loading}
-          className="btn btn-secondary"
-          style={{ width: '100%' }}
-        >
-          <Sparkles size={16} color="#3b82f6" /> Instant 1-Click Demo Login
-        </button>
 
         <p style={{ marginTop: 18, textAlign: 'center', fontSize: 14, color: 'var(--text-muted)' }}>
           {isRegister ? (

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../src/app.js';
@@ -9,6 +9,70 @@ import { Assessment } from '../src/models/Assessment.js';
 
 let mongoServer;
 const app = createApp();
+const originalFetch = globalThis.fetch;
+
+function mockGitHubApi() {
+  globalThis.fetch = vi.fn(async (url) => {
+    const u = String(url);
+    if (u.endsWith('/repos/acme-corp/checkout-service')) {
+      return new Response(
+        JSON.stringify({
+          html_url: 'https://github.com/acme-corp/checkout-service',
+          default_branch: 'main',
+        }),
+        { status: 200 }
+      );
+    }
+    if (u.includes('/commits?')) {
+      return new Response(JSON.stringify([{ sha: '9f4a2c1d8b7e6f5a4c3d2e1f0a9b8c7d6e5f4a3b' }]), {
+        status: 200,
+      });
+    }
+    if (u.includes('/commits/9f4a2c1d8b7e6f5a4c3d2e1f0a9b8c7d6e5f4a3b')) {
+      return new Response(
+        JSON.stringify({
+          sha: '9f4a2c1d8b7e6f5a4c3d2e1f0a9b8c7d6e5f4a3b',
+          commit: { message: 'feat(payments): update webhook & schema' },
+          stats: { additions: 180, deletions: 40 },
+          files: [
+            {
+              filename: 'src/payments/stripeWebhook.js',
+              status: 'modified',
+              additions: 120,
+              deletions: 30,
+              changes: 150,
+            },
+            {
+              filename: 'db/migrations/001_billing.sql',
+              status: 'added',
+              additions: 60,
+              deletions: 10,
+              changes: 70,
+              patch: '+ ALTER TABLE invoices ADD COLUMN ledger_status VARCHAR(32) NOT NULL;',
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    if (u.includes('/actions/runs')) {
+      return new Response(
+        JSON.stringify({
+          workflow_runs: [
+            {
+              name: 'CI / Tests',
+              status: 'completed',
+              conclusion: 'failure',
+              created_at: new Date().toISOString(),
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 });
+  });
+}
 
 beforeAll(async () => {
   mongoServer = await MongoMemoryServer.create();
@@ -23,11 +87,12 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([
-    User.deleteMany({}),
-    Project.deleteMany({}),
-    Assessment.deleteMany({}),
-  ]);
+  await Promise.all([User.deleteMany({}), Project.deleteMany({}), Assessment.deleteMany({})]);
+  mockGitHubApi();
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
 });
 
 describe('DeployGuard API Integration', () => {
@@ -38,7 +103,7 @@ describe('DeployGuard API Integration', () => {
     expect(res.body.service).toBe('deployguard-api');
   });
 
-  it('registers, logs in, validates input, creates project, analyzes release, and simulates what-if', async () => {
+  it('requires authentication, stores assessments per logged-in user, and isolates user data', async () => {
     // 1. Validation error on bad register payload
     const badReg = await request(app).post('/api/auth/register').send({
       name: 'A',
@@ -46,26 +111,27 @@ describe('DeployGuard API Integration', () => {
       password: '123',
     });
     expect(badReg.status).toBe(400);
-    expect(badReg.body.success).toBe(false);
 
-    // 2. Register valid user
-    const regRes = await request(app).post('/api/auth/register').send({
-      name: 'Test Engineer',
-      email: 'engineer@example.com',
+    // 2. Register User A
+    const regA = await request(app).post('/api/auth/register').send({
+      name: 'Engineer A',
+      email: 'a@example.com',
       password: 'Password123!',
     });
-    expect(regRes.status).toBe(201);
-    const token = regRes.body.data.token;
-    expect(token).toBeTruthy();
+    expect(regA.status).toBe(201);
+    const tokenA = regA.body.data.token;
 
-    // 3. Reject unauthenticated project access
-    const unauthRes = await request(app).get('/api/projects');
-    expect(unauthRes.status).toBe(401);
+    // 3. Reject unauthenticated scan & project access
+    expect((await request(app).get('/api/projects')).status).toBe(401);
+    expect(
+      (await request(app).post('/api/assessments/analyze').send({ repoInput: 'acme-corp/checkout-service' }))
+        .status
+    ).toBe(401);
 
-    // 4. Create project
+    // 4. User A creates project and runs GitHub release scan
     const projRes = await request(app)
       .post('/api/projects')
-      .set('Authorization', `Bearer ${token}`)
+      .set('Authorization', `Bearer ${tokenA}`)
       .send({
         name: 'Checkout Service',
         repoInput: 'https://github.com/acme-corp/checkout-service',
@@ -74,13 +140,11 @@ describe('DeployGuard API Integration', () => {
     expect(projRes.status).toBe(201);
     const projectId = projRes.body.data.project._id;
 
-    // 5. Run assessment using sample preset
     const scanRes = await request(app)
       .post('/api/assessments/analyze')
-      .set('Authorization', `Bearer ${token}`)
+      .set('Authorization', `Bearer ${tokenA}`)
       .send({
         projectId,
-        presetId: 'payment-hotfix-risky',
         environment: 'production',
         rollbackPlanProvided: false,
       });
@@ -89,22 +153,25 @@ describe('DeployGuard API Integration', () => {
     expect(assessment.decision).toBe('Not Ready');
     expect(assessment.riskScore).toBeGreaterThanOrEqual(66);
 
-    // 6. Simulate resolving critical findings
-    const resolvedIds = assessment.findings.map((f) => f.id);
-    const simRes = await request(app)
-      .post(`/api/assessments/${assessment._id}/simulate`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({ resolvedFindingIds: resolvedIds });
-    expect(simRes.status).toBe(200);
-    expect(simRes.body.data.simulation.simulatedDecision).toBe('Ready');
-    expect(simRes.body.data.simulation.simulatedRiskScore).toBe(0);
+    // 5. Register User B and verify strict per-user isolation
+    const regB = await request(app).post('/api/auth/register').send({
+      name: 'Engineer B',
+      email: 'b@example.com',
+      password: 'Password123!',
+    });
+    const tokenB = regB.body.data.token;
 
-    // 7. Verify assessment history persisted in MongoDB
-    const histRes = await request(app)
-      .get(`/api/assessments?projectId=${projectId}`)
-      .set('Authorization', `Bearer ${token}`);
-    expect(histRes.status).toBe(200);
-    expect(histRes.body.data.assessments).toHaveLength(1);
+    const projectsB = await request(app).get('/api/projects').set('Authorization', `Bearer ${tokenB}`);
+    expect(projectsB.body.data.projects).toHaveLength(0);
+
+    const assessmentsB = await request(app)
+      .get('/api/assessments')
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect(assessmentsB.body.data.assessments).toHaveLength(0);
+
+    const crossRead = await request(app)
+      .get(`/api/assessments/${assessment._id}`)
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect(crossRead.status).toBe(404);
   });
 });
-

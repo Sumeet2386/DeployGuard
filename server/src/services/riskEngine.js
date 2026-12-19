@@ -78,23 +78,3 @@ export function evaluateReleaseRisk({
   };
 }
 
-export function simulateWhatIf(findings = [], resolvedFindingIds = [], environment = 'production') {
-  const resolvedSet = new Set(resolvedFindingIds);
-  const remainingFindings = findings.filter((f) => !resolvedSet.has(f.id));
-  const simulatedRawScore = remainingFindings.reduce((sum, f) => sum + f.points, 0);
-  const simulatedRiskScore = computeWeightedScore(simulatedRawScore, environment);
-  const simulatedDecision = getDecisionFromScore(simulatedRiskScore);
-
-  const originalRawScore = findings.reduce((sum, f) => sum + f.points, 0);
-  const originalRiskScore = computeWeightedScore(originalRawScore, environment);
-
-  return {
-    originalRiskScore,
-    simulatedRiskScore,
-    scoreReduction: originalRiskScore - simulatedRiskScore,
-    simulatedDecision,
-    remainingFindingsCount: remainingFindings.length,
-    resolvedCount: findings.length - remainingFindings.length,
-  };
-}
-

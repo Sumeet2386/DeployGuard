@@ -1,17 +1,18 @@
 # DeployGuard — Intelligent Deployment Risk Assessment Platform
 
-DeployGuard evaluates whether a software release is ready to be deployed into production. Instead of only checking whether code compiles, it inspects **code changes, test/CI results, dependencies, configuration, database migrations, and rollback readiness** to produce a weighted `0–100` risk score, a `Ready / Conditional / Not Ready` decision, an AI/rule-based risk explanation, and an interactive **What-If Simulator**.
+DeployGuard evaluates whether a software release is ready to be deployed into production. Instead of only checking whether code compiles, it inspects **code changes, test/CI results, dependencies, configuration, database migrations, and rollback readiness** to produce a weighted `0–100` risk score, a `Ready / Conditional / Not Ready` decision, and an AI/rule-based risk explanation.
 
 ---
 
 ## Features
 
+- **Authenticated User Workspaces:** Users must register and sign in; all projects, GitHub tokens, and assessment reports are scoped and persisted per user in MongoDB.
 - **Project Management:** Register and track software repositories with target environments (`development`, `staging`, `production`) and latest readiness status.
-- **GitHub Integration:** Analyze any public GitHub repository URL immediately, or connect via **GitHub OAuth** / **Personal Access Token (PAT)** for private repositories and higher API rate limits. Includes instant sample release presets for zero-setup demos.
+- **GitHub Integration:** Analyze any public GitHub repository URL immediately, or connect via **GitHub OAuth** / **Personal Access Token (PAT)** for private repositories and higher API rate limits.
 - **6-Point Release Analysis:**
   1. **Code Change Analysis** — file count, diff size, and sensitive paths (`auth`, `payments`, `security`).
   2. **Test & CI Analysis** — GitHub Actions workflow status and test coverage in the diff.
-  3. **Dependency Analysis** — `package.json` / manifest & lockfile changes.
+  3. **Dependency Analysis** — `package.json` / manifest & lockfile changes and major version bumps.
   4. **Configuration Analysis** — `.env*`, Docker, and deployment config modifications.
   5. **Database Migration Analysis** — schema/migration files and potentially destructive SQL patterns.
   6. **Rollback Readiness Check** — verifies documented recovery procedures.
@@ -21,7 +22,6 @@ DeployGuard evaluates whether a software release is ready to be deployed into pr
   - **Not Ready** (`66–100`)
 - **Component Impact Map:** Maps modified files to affected architectural areas (`Auth`, `Payments`, `Database`, `API`, `Frontend`, `Config/Infra`, `Tests`).
 - **AI Risk Explanation (with Deterministic Fallback):** Generates a clear summary via OpenAI when `OPENAI_API_KEY` is configured, and falls back seamlessly to a deterministic explainer when offline or unconfigured.
-- **Interactive What-If Simulator:** Toggle remediation items to preview how fixing issues reduces the risk score and changes the deployment decision.
 - **Assessment History & Markdown Export:** Persists all scans in MongoDB with score deltas and one-click Markdown report copy for PRs/Slack.
 
 ---
@@ -43,7 +43,7 @@ flowchart LR
     Client["React + Vite Client"] -->|"REST JSON + JWT"| API["Express.js API"]
     API -->|"Zod Validation"| Routes["Auth / Projects / GitHub / Assessments"]
     Routes -->|"Fetch Commits, Diffs, CI"| GitHub["GitHub REST API"]
-    Routes -->|"Evaluate 6 Signals"| Engine["Risk Engine + What-If Simulator"]
+    Routes -->|"Evaluate 6 Signals"| Engine["6-Point Risk Engine"]
     Engine -->|"Optional Summary"| AI["OpenAI / Deterministic Explainer"]
     Routes -->|"Mongoose ODM"| DB[("MongoDB")]
 ```
@@ -95,13 +95,24 @@ npm run dev:server
 npm run dev:client
 ```
 
-Open **http://localhost:5173** in your browser and click **Instant 1-Click Demo Login** (or register a new account).
+Open **http://localhost:5173** in your browser, create an account (or sign in), and run your first repository scan.
+
+### Deploying to Vercel
+
+This repository includes [vercel.json](vercel.json) and a serverless API entrypoint ([api/index.mjs](api/index.mjs)) configured for Vercel:
+
+1. Import `Sumeet2386/DeployGuard` into [Vercel](https://vercel.com/new).
+2. Add the following **Environment Variables** in Vercel Project Settings:
+   - `MONGODB_URI` — your MongoDB Atlas connection string
+   - `JWT_SECRET` — a strong random secret
+   - *(Optional)* `OPENAI_API_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`
+3. Deploy — Vercel builds `client/dist` and routes `/api/*` to the Express serverless function automatically.
 
 ### Running Tests
 ```bash
 npm test
 ```
-Tests run against an isolated `mongodb-memory-server` instance via Vitest + Supertest, verifying risk scoring rules, input validation, auth protection, assessment creation, What-If simulation, and MongoDB persistence.
+Tests run against an isolated `mongodb-memory-server` instance via Vitest + Supertest, verifying risk scoring rules, input validation, auth protection, per-user data isolation, assessment creation, and MongoDB persistence.
 
 ---
 

@@ -45,7 +45,7 @@ export function LandingPage() {
               className="btn btn-primary"
               style={{ padding: '10px 18px' }}
             >
-              {user ? 'Run Assessment' : 'Open Demo Console'} <ArrowRight size={15} />
+              {user ? 'Run Assessment' : 'Sign In to Scan'} <ArrowRight size={15} />
             </Link>
             <Link
               to="/register"
@@ -109,17 +109,17 @@ export function LandingPage() {
                 marginTop: 4,
                 padding: '8px 10px',
                 borderRadius: 6,
-                background: '#ecfdf5',
-                border: '1px solid #a7f3d0',
-                color: '#047857',
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                color: '#b91c1c',
                 fontSize: 12,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
               }}
             >
-              <CheckCircle2 size={14} />
-              What-If Simulator: resolving CI + rollback drops score to Ready
+              <XCircle size={14} />
+              Release blocked until CI passes and rollback plan is documented
             </div>
           </div>
         </div>
@@ -153,11 +153,11 @@ export function LandingPage() {
         </div>
         <div>
           <div className="mono" style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>
-            03 / SIMULATE
+            03 / DECIDE
           </div>
-          <h3 style={{ fontSize: 15, marginBottom: 4 }}>What-If Remediation</h3>
+          <h3 style={{ fontSize: 15, marginBottom: 4 }}>Actionable Release Gate</h3>
           <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-            Toggle blockers before shipping to preview the exact score and decision impact.
+            Get a Ready, Conditional, or Not Ready decision saved to your project history.
           </p>
         </div>
       </div>

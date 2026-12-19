@@ -13,7 +13,6 @@ import {
 import { api } from '../api/client.js';
 import { DecisionBadge } from '../components/DecisionBadge.jsx';
 import { RiskGauge } from '../components/RiskGauge.jsx';
-import { WhatIfSimulator } from '../components/WhatIfSimulator.jsx';
 
 export function ReportPage() {
   const { id } = useParams();
@@ -245,11 +244,6 @@ export function ReportPage() {
           ))}
         </div>
       </section>
-
-      {/* What-If Simulator */}
-      <div style={{ marginBottom: 20 }}>
-        <WhatIfSimulator assessment={assessment} />
-      </div>
 
       {/* Severity filter buttons */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>

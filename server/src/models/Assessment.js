@@ -61,7 +61,7 @@ const assessmentSchema = new mongoose.Schema(
     rollbackNotes: { type: String, default: '' },
     dataSource: {
       type: String,
-      enum: ['github', 'preset'],
+      enum: ['github'],
       default: 'github',
     },
     rawScore: { type: Number, required: true, min: 0 },

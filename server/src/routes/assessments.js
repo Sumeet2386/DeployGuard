@@ -8,10 +8,9 @@ import { validate } from '../middleware/validate.js';
 import { AppError } from '../middleware/errorHandler.js';
 import {
   fetchReleaseContext,
-  getSampleReleaseContext,
   parseRepoIdentifier,
 } from '../services/githubService.js';
-import { evaluateReleaseRisk, simulateWhatIf } from '../services/riskEngine.js';
+import { evaluateReleaseRisk } from '../services/riskEngine.js';
 import { generateRiskExplanation } from '../services/aiExplainer.js';
 
 const router = express.Router();
@@ -20,7 +19,6 @@ const analyzeSchema = z
   .object({
     projectId: z.string().trim().optional(),
     repoInput: z.string().trim().optional(),
-    presetId: z.enum(['payment-hotfix-risky', 'safe-ui-release']).optional(),
     branch: z.string().trim().max(100).optional(),
     commitSha: z
       .string()
@@ -35,14 +33,9 @@ const analyzeSchema = z
     rollbackPlanProvided: z.boolean().default(false),
     rollbackNotes: z.string().trim().max(1000).default(''),
   })
-  .refine((data) => Boolean(data.projectId || data.repoInput || data.presetId), {
-    message: 'Provide a projectId, repoInput, or presetId to analyze',
+  .refine((data) => Boolean(data.projectId || data.repoInput), {
+    message: 'Provide a projectId or repoInput to analyze',
   });
-
-const simulateSchema = z.object({
-  resolvedFindingIds: z.array(z.string()).default([]),
-  environment: z.enum(['development', 'staging', 'production']).optional(),
-});
 
 router.use(protect);
 
@@ -69,7 +62,6 @@ router.post('/analyze', validate(analyzeSchema), async (req, res, next) => {
     const {
       projectId,
       repoInput,
-      presetId,
       branch,
       commitSha,
       environment,
@@ -87,18 +79,13 @@ router.post('/analyze', validate(analyzeSchema), async (req, res, next) => {
       }
     }
 
-    let releaseContext;
-    if (presetId) {
-      releaseContext = getSampleReleaseContext(presetId);
-    } else {
-      const targetRepo = repoInput || project?.repoFullName;
-      releaseContext = await fetchReleaseContext({
-        repoInput: targetRepo,
-        branch: branch || project?.defaultBranch || '',
-        commitSha: commitSha || '',
-        token: user?.githubAccessToken || '',
-      });
-    }
+    const targetRepo = repoInput || project?.repoFullName;
+    const releaseContext = await fetchReleaseContext({
+      repoInput: targetRepo,
+      branch: branch || project?.defaultBranch || '',
+      commitSha: commitSha || '',
+      token: user?.githubAccessToken || '',
+    });
 
     if (!project) {
       const repoFullName = parseRepoIdentifier(releaseContext.repoFullName);
@@ -193,28 +180,6 @@ router.get('/:id', async (req, res, next) => {
     }
 
     return res.json({ success: true, data: { assessment } });
-  } catch (err) {
-    return next(err);
-  }
-});
-
-router.post('/:id/simulate', validate(simulateSchema), async (req, res, next) => {
-  try {
-    const assessment = await Assessment.findOne({
-      _id: req.params.id,
-      user: req.user._id,
-    });
-    if (!assessment) {
-      return next(new AppError('Assessment not found', 404));
-    }
-
-    const simulation = simulateWhatIf(
-      assessment.findings,
-      req.body.resolvedFindingIds,
-      req.body.environment || assessment.environment
-    );
-
-    return res.json({ success: true, data: { simulation } });
   } catch (err) {
     return next(err);
   }

@@ -69,6 +69,11 @@ export const api = {
   analyzeRelease: (body) =>
     request('/assessments/analyze', { method: 'POST', body: JSON.stringify(body) }),
   getAssessment: (id) => request(`/assessments/${id}`),
+  updateRollbackPlan: (id, rollbackNotes) =>
+    request(`/assessments/${id}/rollback`, {
+      method: 'PATCH',
+      body: JSON.stringify({ rollbackNotes }),
+    }),
   deleteAssessment: (id) => request(`/assessments/${id}`, { method: 'DELETE' }),
 };
 

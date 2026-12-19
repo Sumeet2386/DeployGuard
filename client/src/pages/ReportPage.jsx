@@ -21,6 +21,9 @@ export function ReportPage() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [severityFilter, setSeverityFilter] = useState('all');
+  const [rollbackInput, setRollbackInput] = useState('');
+  const [savingRollback, setSavingRollback] = useState(false);
+  const [rollbackError, setRollbackError] = useState('');
 
   const filterFindings = (findings) => {
     if (severityFilter === 'all') return findings;
@@ -37,6 +40,21 @@ export function ReportPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [id]);
+
+  const handleSaveRollback = async (e) => {
+    e.preventDefault();
+    setRollbackError('');
+    setSavingRollback(true);
+    try {
+      const data = await api.updateRollbackPlan(assessment._id, rollbackInput);
+      setAssessment(data.assessment);
+      setRollbackInput('');
+    } catch (err) {
+      setRollbackError(err.message);
+    } finally {
+      setSavingRollback(false);
+    }
+  };
 
   const copyMarkdownReport = async () => {
     if (!assessment) return;
@@ -180,6 +198,47 @@ export function ReportPage() {
         </section>
       </div>
 
+      {/* Rollback Plan Documentation */}
+      <section className="card" style={{ marginBottom: 20 }}>
+        {assessment.rollbackPlanProvided ? (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <CheckCircle2 size={16} color="var(--ready)" />
+              <h2 style={{ fontSize: 16 }}>Documented Rollback Plan</h2>
+            </div>
+            <p className="mono" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+              {assessment.rollbackNotes || 'Rollback plan confirmed.'}
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleSaveRollback}>
+            <h2 style={{ fontSize: 16, marginBottom: 4 }}>Document Rollback &amp; Recovery Plan</h2>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 10 }}>
+              Add your rollback procedure (e.g., revert commit, previous release tag, or DB down-migration) to resolve the missing-rollback finding and recalculate the score.
+            </p>
+            {rollbackError && (
+              <div className="alert-error" style={{ marginBottom: 10 }}>
+                {rollbackError}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 240 }}
+                required
+                minLength={5}
+                value={rollbackInput}
+                onChange={(e) => setRollbackInput(e.target.value)}
+                placeholder="e.g. git revert 9f4a2c1 and redeploy previous Vercel build"
+              />
+              <button type="submit" disabled={savingRollback} className="btn btn-primary">
+                {savingRollback ? 'Saving...' : 'Save Rollback Plan & Re-score'}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+
       {/* Severity filter buttons */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
         <button
@@ -243,6 +302,47 @@ export function ReportPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      {/* Rollback Plan Documentation */}
+      <section className="card" style={{ marginBottom: 20 }}>
+        {assessment.rollbackPlanProvided ? (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <CheckCircle2 size={16} color="var(--ready)" />
+              <h2 style={{ fontSize: 16 }}>Documented Rollback Plan</h2>
+            </div>
+            <p className="mono" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+              {assessment.rollbackNotes || 'Rollback plan confirmed.'}
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleSaveRollback}>
+            <h2 style={{ fontSize: 16, marginBottom: 4 }}>Document Rollback &amp; Recovery Plan</h2>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 10 }}>
+              Add your rollback procedure (e.g., revert commit, previous release tag, or DB down-migration) to resolve the missing-rollback finding and recalculate the score.
+            </p>
+            {rollbackError && (
+              <div className="alert-error" style={{ marginBottom: 10 }}>
+                {rollbackError}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 240 }}
+                required
+                minLength={5}
+                value={rollbackInput}
+                onChange={(e) => setRollbackInput(e.target.value)}
+                placeholder="e.g. git revert 9f4a2c1 and redeploy previous Vercel build"
+              />
+              <button type="submit" disabled={savingRollback} className="btn btn-primary">
+                {savingRollback ? 'Saving...' : 'Save Rollback Plan & Re-score'}
+              </button>
+            </div>
+          </form>
+        )}
       </section>
 
       {/* Severity filter buttons */}

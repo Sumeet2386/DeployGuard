@@ -170,7 +170,16 @@ describe('DeployGuard API Integration', () => {
       })
     );
 
-    // 5. Register & login User B and verify strict per-user isolation
+    // 5. Document rollback plan on the assessment and verify real score recalculation
+    const rollbackRes = await request(app)
+      .patch(`/api/assessments/${assessment._id}/rollback`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ rollbackNotes: 'Revert commit and run down-migration 001_down.sql' });
+    expect(rollbackRes.status).toBe(200);
+    expect(rollbackRes.body.data.assessment.rollbackPlanProvided).toBe(true);
+    expect(rollbackRes.body.data.assessment.riskScore).toBeLessThan(assessment.riskScore);
+
+    // 6. Register & login User B and verify strict per-user isolation
     const regB = await request(app).post('/api/auth/register').send({
       name: 'Engineer B',
       email: 'b@example.com',

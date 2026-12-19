@@ -10,7 +10,7 @@ import {
   fetchReleaseContext,
   parseRepoIdentifier,
 } from '../services/githubService.js';
-import { evaluateReleaseRisk } from '../services/riskEngine.js';
+import { evaluateReleaseRisk, computeWeightedScore, getDecisionFromScore } from '../services/riskEngine.js';
 import { generateRiskExplanation } from '../services/aiExplainer.js';
 
 const router = express.Router();
@@ -37,6 +37,14 @@ const analyzeSchema = z
   .refine((data) => Boolean(data.projectId || data.repoInput), {
     message: 'Provide a projectId or repoInput to analyze',
   });
+
+const rollbackUpdateSchema = z.object({
+  rollbackNotes: z
+    .string()
+    .trim()
+    .min(5, 'Please document at least 5 characters of rollback instructions')
+    .max(1000),
+});
 
 router.use(protect);
 
@@ -181,6 +189,67 @@ router.get('/:id', async (req, res, next) => {
     if (!assessment) {
       return next(new AppError('Assessment not found', 404));
     }
+
+    return res.json({ success: true, data: { assessment } });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/:id/rollback', validate(rollbackUpdateSchema), async (req, res, next) => {
+  try {
+    const assessment = await Assessment.findOne({
+      _id: req.params.id,
+      user: req.user._id,
+    });
+    if (!assessment) {
+      return next(new AppError('Assessment not found', 404));
+    }
+
+    const { rollbackNotes } = req.body;
+    const remainingFindings = assessment.findings.filter((f) => f.category !== 'rollback');
+    const rawScore = remainingFindings.reduce((sum, f) => sum + f.points, 0);
+    const riskScore = computeWeightedScore(rawScore, assessment.environment);
+    const decision = getDecisionFromScore(riskScore);
+
+    const updatedAnalyzers = assessment.analyzers.map((a) =>
+      a.category === 'rollback'
+        ? {
+            ...a.toObject(),
+            status: 'pass',
+            scoreContribution: 0,
+            summary: 'Rollback plan confirmed with recovery notes.',
+            details: { rollbackPlanProvided: true, hasNotes: true },
+          }
+        : a
+    );
+
+    const recommendations = Array.from(new Set(remainingFindings.map((f) => f.recommendation)));
+    const aiResult = await generateRiskExplanation({
+      repoFullName: assessment.repoFullName,
+      environment: assessment.environment,
+      riskScore,
+      decision,
+      findings: remainingFindings,
+      impactedComponents: assessment.impactedComponents,
+    });
+
+    assessment.rollbackPlanProvided = true;
+    assessment.rollbackNotes = rollbackNotes;
+    assessment.findings = remainingFindings;
+    assessment.analyzers = updatedAnalyzers;
+    assessment.rawScore = rawScore;
+    assessment.riskScore = riskScore;
+    assessment.decision = decision;
+    assessment.recommendations = recommendations;
+    assessment.aiExplanation = aiResult.explanation;
+    assessment.aiSource = aiResult.source;
+    await assessment.save();
+
+    await Project.findByIdAndUpdate(assessment.project, {
+      lastScore: riskScore,
+      lastDecision: decision,
+    });
 
     return res.json({ success: true, data: { assessment } });
   } catch (err) {

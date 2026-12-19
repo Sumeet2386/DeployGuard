@@ -1,5 +1,7 @@
 # DeployGuard — Intelligent Deployment Risk Assessment Platform
 
+**Live Demo:** [https://deployguard-six.vercel.app](https://deployguard-six.vercel.app/)
+
 DeployGuard evaluates whether a software release is ready to be deployed into production. Instead of only checking whether code compiles, it inspects **code changes, test/CI results, dependencies, configuration, database migrations, and rollback readiness** to produce a weighted `0–100` risk score, a `Ready / Conditional / Not Ready` decision, and an AI/rule-based risk explanation.
 
 ---

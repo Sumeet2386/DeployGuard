@@ -10,10 +10,12 @@ export async function connectDB(uri = env.mongoUri) {
 
   if (!connectionPromise) {
     mongoose.set('strictQuery', true);
-    connectionPromise = mongoose.connect(uri).catch((err) => {
-      connectionPromise = null;
-      throw err;
-    });
+    connectionPromise = mongoose
+      .connect(uri, { serverSelectionTimeoutMS: 8000 })
+      .catch((err) => {
+        connectionPromise = null;
+        throw err;
+      });
   }
 
   await connectionPromise;

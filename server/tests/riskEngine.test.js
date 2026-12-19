@@ -136,6 +136,28 @@ describe('riskEngine', () => {
     expect(majorFinding).toBeUndefined();
   });
 
+  it('does not falsely flag unrelated package additions as major upgrades', () => {
+    const result = evaluateReleaseRisk({
+      files: [
+        {
+          filename: 'package.json',
+          status: 'modified',
+          additions: 1,
+          deletions: 1,
+          patch: '-    "lodash": "^4.17.21",\n+    "zod": "^5.0.0",',
+        },
+      ],
+      stats: { filesChanged: 1, additions: 1, deletions: 1 },
+      workflowRuns: [{ name: 'CI', status: 'completed', conclusion: 'success' }],
+      environment: 'production',
+      rollbackPlanProvided: true,
+      rollbackNotes: 'Rollback ready',
+    });
+
+    const majorFinding = result.findings.find((f) => f.id === 'deps-major-version-upgrade');
+    expect(majorFinding).toBeUndefined();
+  });
+
   it('handles missing patch gracefully in package.json', () => {
     const result = evaluateReleaseRisk({
       files: [{ filename: 'package.json', status: 'modified', additions: 1, deletions: 1 }],

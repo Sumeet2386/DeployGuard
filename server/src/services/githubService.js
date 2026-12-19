@@ -38,8 +38,14 @@ async function githubFetch(path, token = '') {
 
   let response;
   try {
-    response = await fetch(`${GITHUB_API_BASE}${path}`, { headers });
+    response = await fetch(`${GITHUB_API_BASE}${path}`, {
+      headers,
+      signal: AbortSignal.timeout(8000),
+    });
   } catch (err) {
+    if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+      throw new AppError('GitHub API request timed out after 8 seconds', 504);
+    }
     throw new AppError(`Unable to reach GitHub API: ${err.message}`, 502);
   }
 
@@ -93,37 +99,49 @@ export async function fetchReleaseContext({ repoInput, branch = '', commitSha = 
   const repoMeta = await githubFetch(`/repos/${repoFullName}`, token);
   const targetBranch = branch || repoMeta.default_branch || 'main';
 
-  let commitData;
-  if (commitSha) {
-    commitData = await githubFetch(`/repos/${repoFullName}/commits/${encodeURIComponent(commitSha)}`, token);
-  } else {
-    const commits = await githubFetch(
-      `/repos/${repoFullName}/commits?sha=${encodeURIComponent(targetBranch)}&per_page=1`,
-      token
-    );
-    if (!commits.length) {
-      throw new AppError(`No commits found on branch "${targetBranch}"`, 404);
-    }
-    commitData = await githubFetch(`/repos/${repoFullName}/commits/${commits[0].sha}`, token);
-  }
+  const commitPromise = commitSha
+    ? githubFetch(`/repos/${repoFullName}/commits/${encodeURIComponent(commitSha)}`, token)
+    : githubFetch(
+        `/repos/${repoFullName}/commits?sha=${encodeURIComponent(targetBranch)}&per_page=1`,
+        token
+      ).then((commits) => {
+        if (!commits.length) {
+          throw new AppError(`No commits found on branch "${targetBranch}"`, 404);
+        }
+        return githubFetch(`/repos/${repoFullName}/commits/${commits[0].sha}`, token);
+      });
 
-  let workflowRuns = [];
-  try {
-    const runsResp = await githubFetch(
-      `/repos/${repoFullName}/actions/runs?branch=${encodeURIComponent(targetBranch)}&per_page=5`,
+  const workflowPromise = githubFetch(
+    `/repos/${repoFullName}/actions/runs?branch=${encodeURIComponent(targetBranch)}&per_page=5`,
+    token
+  )
+    .then((runsResp) =>
+      (runsResp.workflow_runs || []).map((run) => ({
+        name: run.name,
+        status: run.status,
+        conclusion: run.conclusion,
+        createdAt: run.created_at,
+        htmlUrl: run.html_url,
+      }))
+    )
+    .catch(() => []);
+
+  const runbookPromise = Promise.any([
+    githubFetch(
+      `/repos/${repoFullName}/contents/ROLLBACK.md?ref=${encodeURIComponent(targetBranch)}`,
       token
-    );
-    workflowRuns = (runsResp.workflow_runs || []).map((run) => ({
-      name: run.name,
-      status: run.status,
-      conclusion: run.conclusion,
-      createdAt: run.created_at,
-      htmlUrl: run.html_url,
-    }));
-  } catch {
-    // Actions may be disabled or inaccessible on some repos; treat as unavailable rather than failing.
-    workflowRuns = [];
-  }
+    ).then(() => 'ROLLBACK.md'),
+    githubFetch(
+      `/repos/${repoFullName}/contents/RUNBOOK.md?ref=${encodeURIComponent(targetBranch)}`,
+      token
+    ).then(() => 'RUNBOOK.md'),
+  ]).catch(() => '');
+
+  const [commitData, workflowRuns, detectedRunbook] = await Promise.all([
+    commitPromise,
+    workflowPromise,
+    runbookPromise,
+  ]);
 
   const files = (commitData.files || []).map((f) => ({
     filename: f.filename,
@@ -143,6 +161,7 @@ export async function fetchReleaseContext({ repoInput, branch = '', commitSha = 
     commitMessage: commitData.commit?.message || '',
     files,
     workflowRuns,
+    detectedRunbook,
     stats: {
       filesChanged: files.length,
       additions: commitData.stats?.additions ?? files.reduce((s, f) => s + f.additions, 0),

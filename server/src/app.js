@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import mongoose from 'mongoose';
 import { env } from './config/env.js';
 import authRoutes from './routes/auth.js';
 import githubRoutes from './routes/github.js';
@@ -30,9 +31,16 @@ export function createApp() {
   }
 
   app.get('/api/health', (_req, res) => {
+    const states = {
+      0: 'disconnected',
+      1: 'connected',
+      2: 'connecting',
+      3: 'disconnecting',
+    };
     res.json({
       success: true,
       service: 'deployguard-api',
+      dbState: states[mongoose.connection.readyState] || 'unknown',
       timestamp: new Date().toISOString(),
     });
   });

@@ -87,5 +87,7 @@ const assessmentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+assessmentSchema.index({ user: 1, project: 1, createdAt: -1 });
+
 export const Assessment = mongoose.model('Assessment', assessmentSchema);
 

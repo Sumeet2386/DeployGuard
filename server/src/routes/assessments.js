@@ -119,13 +119,21 @@ router.post('/analyze', validate(analyzeSchema), async (req, res, next) => {
       user: req.user._id,
     }).sort({ createdAt: -1 });
 
+    const effectiveRollbackProvided =
+      rollbackPlanProvided || Boolean(releaseContext.detectedRunbook);
+    const effectiveRollbackNotes =
+      rollbackNotes ||
+      (releaseContext.detectedRunbook
+        ? `Repository runbook detected: ${releaseContext.detectedRunbook}`
+        : '');
+
     const riskResult = evaluateReleaseRisk({
       files: releaseContext.files,
       stats: releaseContext.stats,
       workflowRuns: releaseContext.workflowRuns,
       environment,
-      rollbackPlanProvided,
-      rollbackNotes,
+      rollbackPlanProvided: effectiveRollbackProvided,
+      rollbackNotes: effectiveRollbackNotes,
     });
 
     const aiResult = await generateRiskExplanation({
@@ -150,8 +158,8 @@ router.post('/analyze', validate(analyzeSchema), async (req, res, next) => {
       commitSha: releaseContext.commitSha,
       commitMessage: releaseContext.commitMessage,
       environment,
-      rollbackPlanProvided,
-      rollbackNotes,
+      rollbackPlanProvided: effectiveRollbackProvided,
+      rollbackNotes: effectiveRollbackNotes,
       dataSource: releaseContext.dataSource,
       rawScore: riskResult.rawScore,
       riskScore: riskResult.riskScore,

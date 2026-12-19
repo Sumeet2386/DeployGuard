@@ -1,32 +1,32 @@
-const MAJOR_VERSION_REGEX = /(\^|~)(\d+)\.(\d+)/;
+const PACKAGE_VERSION_LINE_REGEX = /^([+-])\s*"([^"]+)":\s*"[\^~>=<]*(\d+)\.\d+/;
 
 function hasMajorVersionUpgrade(patch) {
   if (!patch) return false;
-  // Look for a pattern like "+ \"name\": \"^14.0.0\"" followed by "- \"name\": \"^17.0.0\""
-  // or any addition of a major version bump (^N.M -> ^(N+1).M)
-  const additions = patch.split('\n').filter((line) => line.startsWith('+') && !line.startsWith('+++'));
-  const removals = patch.split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---'));
+  const addedByPkg = new Map();
+  const removedByPkg = new Map();
 
-  const addedVersions = additions
-    .map((line) => {
-      const m = line.match(MAJOR_VERSION_REGEX);
-      return m ? parseInt(m[2], 10) : null;
-    })
-    .filter((v) => v !== null);
+  for (const line of patch.split('\n')) {
+    if (line.startsWith('+++') || line.startsWith('---')) continue;
+    const match = line.match(PACKAGE_VERSION_LINE_REGEX);
+    if (!match) continue;
 
-  const removedVersions = removals
-    .map((line) => {
-      const m = line.match(MAJOR_VERSION_REGEX);
-      return m ? parseInt(m[2], 10) : null;
-    })
-    .filter((v) => v !== null);
+    const [, sign, pkgName, majorStr] = match;
+    const major = parseInt(majorStr, 10);
+    if (sign === '+') {
+      addedByPkg.set(pkgName, major);
+    } else if (sign === '-') {
+      removedByPkg.set(pkgName, major);
+    }
+  }
 
-  if (addedVersions.length === 0 || removedVersions.length === 0) return false;
+  for (const [pkgName, newMajor] of addedByPkg.entries()) {
+    const oldMajor = removedByPkg.get(pkgName);
+    if (oldMajor !== undefined && newMajor > oldMajor) {
+      return true;
+    }
+  }
 
-  // Flag if any added version is strictly greater than any removed version (major bump)
-  const maxAdded = Math.max(...addedVersions);
-  const minRemoved = Math.min(...removedVersions);
-  return maxAdded > minRemoved;
+  return false;
 }
 
 export function analyzeDependencies({ files = [] }) {

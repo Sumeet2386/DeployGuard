@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Copy,
@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   XCircle,
   Layers,
+  RefreshCw,
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import { DecisionBadge } from '../components/DecisionBadge.jsx';
@@ -16,10 +17,12 @@ import { RiskGauge } from '../components/RiskGauge.jsx';
 
 export function ReportPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [assessment, setAssessment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [rescanning, setRescanning] = useState(false);
   const [severityFilter, setSeverityFilter] = useState('all');
   const [rollbackInput, setRollbackInput] = useState('');
   const [savingRollback, setSavingRollback] = useState(false);
@@ -40,6 +43,27 @@ export function ReportPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [id]);
+
+  const handleRescan = async () => {
+    if (!assessment) return;
+    setRescanning(true);
+    setError('');
+    try {
+      const data = await api.analyzeRelease({
+        projectId: assessment.project?._id || assessment.project,
+        repoInput: assessment.repoFullName,
+        branch: assessment.branch,
+        environment: assessment.environment,
+        rollbackPlanProvided: assessment.rollbackPlanProvided,
+        rollbackNotes: assessment.rollbackNotes || '',
+      });
+      navigate(`/assessments/${data.assessment._id}`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRescanning(false);
+    }
+  };
 
   const handleSaveRollback = async (e) => {
     e.preventDefault();
@@ -115,10 +139,20 @@ export function ReportPage() {
         <Link to="/dashboard" className="btn btn-secondary">
           <ArrowLeft size={16} /> Back to Dashboard
         </Link>
-        <button onClick={copyMarkdownReport} className="btn btn-secondary">
-          {copied ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
-          {copied ? 'Copied Markdown!' : 'Copy Markdown Report'}
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            onClick={handleRescan}
+            disabled={rescanning}
+            className="btn btn-primary"
+          >
+            <RefreshCw size={15} />
+            {rescanning ? 'Re-scanning...' : 'Re-scan Latest'}
+          </button>
+          <button onClick={copyMarkdownReport} className="btn btn-secondary">
+            {copied ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
+            {copied ? 'Copied Markdown!' : 'Copy Markdown Report'}
+          </button>
+        </div>
       </div>
 
       {/* Header Score & Decision Card */}

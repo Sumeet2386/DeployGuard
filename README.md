@@ -1,40 +1,59 @@
 # DeployGuard — Intelligent Deployment Risk Assessment Platform
 
-**Live Demo:** [https://deployguard-six.vercel.app](https://deployguard-six.vercel.app/)
+**Live Application:** [https://deployguard-six.vercel.app](https://deployguard-six.vercel.app/)  
+**Repository:** [https://github.com/Sumeet2386/DeployGuard](https://github.com/Sumeet2386/DeployGuard)
 
-DeployGuard evaluates whether a software release is ready to be deployed into production. Instead of only checking whether code compiles, it inspects **code changes, test/CI results, dependencies, configuration, database migrations, and rollback readiness** to produce a weighted `0–100` risk score, a `Ready / Conditional / Not Ready` decision, and an AI/rule-based risk explanation.
+DeployGuard is a full-stack **MERN** pre-deployment release gate that evaluates whether a software release is safe to ship into production. Instead of only checking whether code compiles, DeployGuard inspects **code changes, CI/test runs, dependency upgrades, configuration changes, database migrations, and rollback readiness** to produce an environment-weighted `0–100` risk score, a clear `Ready / Conditional / Not Ready` decision, impacted component mapping, and actionable remediation guidance.
 
 ---
 
-## Features
+## Problem Statement & Engineering Approach
 
-- **Authenticated User Workspaces:** Users must register and sign in; all projects, GitHub tokens, and assessment reports are scoped and persisted per user in MongoDB.
-- **Project Management:** Register and track software repositories with target environments (`development`, `staging`, `production`) and latest readiness status.
-- **GitHub Integration:** Analyze any public GitHub repository URL immediately, or connect via **GitHub OAuth** / **Personal Access Token (PAT)** for private repositories and higher API rate limits.
-- **6-Point Release Analysis:**
-  1. **Code Change Analysis** — file count, diff size, and sensitive paths (`auth`, `payments`, `security`).
-  2. **Test & CI Analysis** — GitHub Actions workflow status and test coverage in the diff.
-  3. **Dependency Analysis** — `package.json` / manifest & lockfile changes and major version bumps.
-  4. **Configuration Analysis** — `.env*`, Docker, and deployment config modifications.
-  5. **Database Migration Analysis** — schema/migration files and potentially destructive SQL patterns.
-  6. **Rollback Readiness Check** — verifies documented recovery procedures.
-- **Environment-Aware Risk Scoring (`0–100`):** Applies target environment weights (`production: 1.2x`, `staging: 1.0x`, `development: 0.75x`) and classifies releases as:
-  - **Ready** (`0–30`)
-  - **Conditional** (`31–65`)
-  - **Not Ready** (`66–100`)
-- **Component Impact Map:** Maps modified files to affected architectural areas (`Auth`, `Payments`, `Database`, `API`, `Frontend`, `Config/Infra`, `Tests`).
-- **AI Risk Explanation (with Deterministic Fallback):** Generates a clear summary via OpenAI when `OPENAI_API_KEY` is configured, and falls back seamlessly to a deterministic explainer when offline or unconfigured.
-- **Assessment History & Markdown Export:** Persists all scans in MongoDB with score deltas and one-click Markdown report copy for PRs/Slack.
+Traditional CI/CD pipelines answer *"Does the code build?"* but not *"What is the operational risk of releasing this change right now?"* A release with a passing build can still cause an outage when:
+- Sensitive modules (`auth`, `payments`, `migrations`) are modified without accompanying test updates.
+- Environment templates or infrastructure configs change without verifying target secrets.
+- A dependency undergoes a major version bump with breaking API changes.
+- A database migration is introduced without a documented rollback procedure.
+
+**DeployGuard** solves this by analyzing real GitHub commit diffs, GitHub Actions workflow runs, and repository runbooks (`ROLLBACK.md` / `RUNBOOK.md`) across **6 modular analyzers**, weighting the raw risk score by target environment (`production: 1.2x`, `staging: 1.0x`, `development: 0.75x`), and persisting every assessment per authenticated user in MongoDB.
+
+---
+
+## Key Features
+
+- **Strict User Authentication & Data Isolation:** Users register and explicitly sign in with email/password (JWT-authenticated, rate-limited). All projects, encrypted GitHub tokens, and assessment reports are scoped per user in MongoDB.
+- **Public & Private GitHub Repository Scanning:** Inspects any public GitHub repository immediately, or connects private repositories via **GitHub OAuth** or a **Personal Access Token (PAT)** encrypted at rest with **AES-256-GCM**.
+- **6-Point Release Risk Engine:**
+
+| Analyzer | Signals Evaluated | Risk Weighting |
+| :--- | :--- | :--- |
+| **1. Code Changes** | Sensitive paths (`auth`, `payment`, `billing`, `security`, `token`), large diff blast radius (`>= 15` files or `>= 600` lines), and impacted component mapping | `+18` (high), `+12` (medium) |
+| **2. Tests & CI** | Latest GitHub Actions workflow conclusion (`failure`, `timed_out`, in-progress) and whether source edits include test updates | `+28` (critical), `+14` / `+10` (medium) |
+| **3. Dependencies** | Manifest changes (`package.json`, `requirements.txt`, etc.), **per-package major version bumps**, and missing lockfile updates | `+25` (high), `+12` (medium), `+6` (low) |
+| **4. Configuration** | `.env*` modifications and infrastructure/config changes (`Dockerfile`, `vercel.json`, `config/`, `.yml`) | `+14` (high), `+8` (medium) |
+| **5. DB Migrations** | Schema/migration/model edits and potentially breaking SQL (`DROP TABLE`, `DROP COLUMN`, `ALTER TABLE`, `NOT NULL`) | `+18` (high), `+10` (medium) |
+| **6. Rollback Readiness** | Release rollback notes, plus automatic detection of `ROLLBACK.md` / `RUNBOOK.md` in the repository root | `+16` prod (`+22` w/ migrations), `+8` non-prod |
+
+- **Environment-Aware Decisions (`0–100`):**
+  - `0–30` → **Ready**
+  - `31–65` → **Conditional**
+  - `66–100` → **Not Ready**
+- **Closed-Loop Remediation & Re-scan:** Document a missing rollback plan directly on an assessment report (`PATCH /api/assessments/:id/rollback`) to persist notes and re-score immediately, or click **Re-scan Latest** to evaluate newly pushed commits with score-delta tracking.
+- **AI Risk Explanation with Deterministic Fallback:** Generates concise release summaries via OpenAI when `OPENAI_API_KEY` is configured, and falls back seamlessly to a deterministic rule-based explainer when offline or unconfigured.
+- **Markdown Report Export:** One-click **Copy Markdown Report** for pasting directly into pull requests or Slack channels.
 
 ---
 
 ## Technologies Used
 
-- **MongoDB & Mongoose** — Persistent storage for users, projects, and deployment risk assessments
-- **Express.js** — REST API, Zod request validation, JWT authentication, centralized error handling
-- **React.js (Vite)** — Interactive dashboard, risk gauge, component impact map, and What-If Simulator
-- **Node.js** — Backend runtime & modular 6-analyzer risk engine
-- **Vitest, Supertest & MongoDB Memory Server** — Automated unit and API integration testing
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Database** | MongoDB Atlas & Mongoose ODM | Persistent storage for users, projects, and assessment history with compound indexing |
+| **Backend** | Node.js & Express.js | Modular REST API, JWT auth, rate limiting, and centralized error handling |
+| **Validation & Security** | Zod, `bcryptjs`, `helmet`, `crypto` (AES-256-GCM) | Strict input validation, password hashing, HTTP security headers, and encrypted token storage |
+| **Frontend** | React 18, Vite, React Router, `lucide-react` | Responsive DevOps console, risk gauge, severity filter, and assessment history |
+| **Testing & CI** | Vitest, Supertest, `mongodb-memory-server`, GitHub Actions | Isolated unit & API integration testing + automated CI on every push |
+| **Deployment** | Vercel (`vercel.json` + serverless `api/index.mjs`) | Production SPA hosting and serverless Express API |
 
 ---
 
@@ -42,109 +61,152 @@ DeployGuard evaluates whether a software release is ready to be deployed into pr
 
 ```mermaid
 flowchart LR
-    Client["React + Vite Client"] -->|"REST JSON + JWT"| API["Express.js API"]
-    API -->|"Zod Validation"| Routes["Auth / Projects / GitHub / Assessments"]
-    Routes -->|"Fetch Commits, Diffs, CI"| GitHub["GitHub REST API"]
+    Client["React 18 + Vite SPA"] -->|"REST JSON + Bearer JWT"| API["Express.js API / Vercel Serverless"]
+    API -->|"Zod Validation & Rate Limit"| Routes["Auth / Projects / GitHub / Assessments"]
+    Routes -->|"Parallel Fetch (8s Timeout)"| GitHub["GitHub REST API (Commits, Actions, Runbooks)"]
     Routes -->|"Evaluate 6 Signals"| Engine["6-Point Risk Engine"]
-    Engine -->|"Optional Summary"| AI["OpenAI / Deterministic Explainer"]
-    Routes -->|"Mongoose ODM"| DB[("MongoDB")]
+    Engine -->|"Optional LLM / Deterministic Fallback"| Explainer["Risk Explainer"]
+    Routes -->|"Mongoose ODM (AES-256-GCM Tokens)"| DB[("MongoDB Atlas")]
+```
+
+### Project Structure
+
+```text
+DeployGuard/
+├── api/index.mjs                  # Vercel serverless Express entrypoint
+├── client/                        # React 18 + Vite frontend
+│   └── src/
+│       ├── api/client.js          # Fetch wrapper with JWT handling
+│       ├── components/            # Navbar, DecisionBadge, RiskGauge
+│       ├── context/AuthContext.jsx
+│       └── pages/                 # Landing, Auth, Dashboard, Scan, Report
+├── server/                        # Node.js + Express backend
+│   ├── src/
+│   │   ├── config/                # env.js, db.js (cached serverless connection)
+│   │   ├── middleware/            # auth.js, validate.js, rateLimit.js, errorHandler.js
+│   │   ├── models/                # User, Project, Assessment
+│   │   ├── routes/                # auth, github, projects, assessments
+│   │   ├── services/              # githubService, riskEngine, aiExplainer, 6 analyzers
+│   │   └── utils/                 # AES-256-GCM crypto helper
+│   └── tests/                     # riskEngine.test.js, api.test.js, security.test.js
+├── .github/workflows/ci.yml       # Automated test & build CI
+├── ROLLBACK.md                    # Production recovery runbook
+└── vercel.json                    # Vercel build & SPA/API routing config
 ```
 
 ---
 
-## Installation & Setup
+## API Endpoints
+
+| Method & Endpoint | Auth | Description |
+| :--- | :---: | :--- |
+| `GET /api/health` | Public | API & MongoDB connection health check |
+| `POST /api/auth/register` | Public | Register a new user account (rate-limited; requires subsequent login) |
+| `POST /api/auth/login` | Public | Authenticate user and issue JWT (rate-limited) |
+| `GET /api/auth/me` | JWT | Fetch current authenticated user profile |
+| `GET /api/github/status` | JWT | Check GitHub OAuth / PAT connection status |
+| `POST /api/github/token` | JWT | Validate and store encrypted GitHub PAT for private repos |
+| `GET/POST/DELETE /api/projects` | JWT | Manage user-scoped software projects |
+| `POST /api/assessments/analyze` | JWT | Fetch GitHub release signals, run 6 analyzers, and save assessment |
+| `GET /api/assessments` | JWT | List assessment history for the logged-in user |
+| `PATCH /api/assessments/:id/rollback` | JWT | Document rollback notes and re-score the assessment |
+
+---
+
+## Installation & Running Locally
 
 ### Prerequisites
 - **Node.js** v18+ (tested on Node v26)
-- **MongoDB** (local `mongod` or a free [MongoDB Atlas](https://www.mongodb.com/atlas) connection string)
+- **MongoDB** (local instance or [MongoDB Atlas](https://www.mongodb.com/atlas) URI)
 
-### 1. Install Dependencies
+### 1. Clone & Install Dependencies
 ```bash
+git clone https://github.com/Sumeet2386/DeployGuard.git
+cd DeployGuard
 npm run install:all
 ```
 
-### 2. Configure Backend Environment
+### 2. Configure Environment Variables
 ```bash
 cp server/.env.example server/.env
 ```
-Edit `server/.env`:
+Update `server/.env`:
 ```env
 PORT=5050
+NODE_ENV=development
 MONGODB_URI=mongodb://localhost:27017/deployguard
-JWT_SECRET=your_strong_random_secret
+JWT_SECRET=replace_with_strong_random_secret
 CLIENT_URL=http://localhost:5173
 
-# Optional: GitHub OAuth (public repo URLs and PATs work even if left blank)
+# Optional: GitHub OAuth & OpenAI API Key
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
 GITHUB_CALLBACK_URL=http://localhost:5050/api/github/callback
-
-# Optional: OpenAI API Key (falls back to deterministic explainer if left blank)
 OPENAI_API_KEY=
 ```
 
----
-
-## Running the Application
-
-Start the backend and frontend in separate terminals:
-
+### 3. Run Development Servers
+Start backend and frontend in two separate terminals:
 ```bash
-# Terminal 1: Start Express API (http://localhost:5050)
+# Terminal 1 — Express API (http://localhost:5050)
 npm run dev:server
 
-# Terminal 2: Start React Client (http://localhost:5173)
+# Terminal 2 — React Client (http://localhost:5173)
 npm run dev:client
 ```
+Open **http://localhost:5173**, register an account, sign in, and scan any public or private GitHub repository.
 
-Open **http://localhost:5173** in your browser, create an account (or sign in), and run your first repository scan.
+### 4. Deploying to Vercel
+This repository is pre-configured with [vercel.json](vercel.json) and [api/index.mjs](api/index.mjs):
+1. Import `Sumeet2386/DeployGuard` into Vercel using the **Other** Application Preset.
+2. Set `MONGODB_URI` and `JWT_SECRET` in Vercel Environment Variables (and allow `0.0.0.0/0` in MongoDB Atlas Network Access).
+3. Deploy — Vercel builds `client/dist` and routes `/api/*` to the serverless Express function.
 
-### Deploying to Vercel
+---
 
-This repository includes [vercel.json](vercel.json) and a serverless API entrypoint ([api/index.mjs](api/index.mjs)) configured for Vercel:
+## Testing & Known Limitations
 
-1. Import `Sumeet2386/DeployGuard` into [Vercel](https://vercel.com/new).
-2. Add the following **Environment Variables** in Vercel Project Settings:
-   - `MONGODB_URI` — your MongoDB Atlas connection string
-   - `JWT_SECRET` — a strong random secret
-   - *(Optional)* `OPENAI_API_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`
-3. Deploy — Vercel builds `client/dist` and routes `/api/*` to the Express serverless function automatically.
-
-### Running Tests
+### Automated Tests
 ```bash
 npm test
 ```
-Tests run against an isolated `mongodb-memory-server` instance via Vitest + Supertest, verifying risk scoring rules, input validation, auth protection, per-user data isolation, assessment creation, and MongoDB persistence.
+Runs **3 test suites (13 tests)** via **Vitest**, **Supertest**, and **`mongodb-memory-server`**:
+- `riskEngine.test.js` (9 tests): Repo URL parsing, `Ready`/`Conditional`/`Not Ready` scoring, environment multipliers, and per-package major version upgrade detection.
+- `api.test.js` (2 tests): Health check, registration-before-login flow, `401` unauthenticated rejection, private repo token forwarding, rollback re-scoring, and strict cross-user data isolation.
+- `security.test.js` (2 tests): AES-256-GCM encryption/decryption round-trips for stored GitHub tokens.
+
+### Known Limitations
+- **Unauthenticated GitHub Rate Limit:** Public GitHub API calls without OAuth or a PAT are limited to 60 requests/hour per IP.
+- **Static & Metadata Inspection:** Analyzers evaluate commit diffs, file paths, and GitHub Actions workflow status rather than executing target-repository test suites in an isolated container.
+- **Single-Commit Scope:** Assessments inspect the selected commit or branch head rather than multi-commit pull request ranges unless a specific commit SHA is provided.
 
 ---
 
-## Known Limitations
+## Screenshots & Demonstration
 
-- **Unauthenticated GitHub Rate Limit:** Without GitHub OAuth or a Personal Access Token, GitHub's public API allows 60 requests/hour per IP.
-- **Heuristic Static Inspection:** Analyzers inspect commit file metadata, diff patches, and GitHub Actions workflow status rather than executing full target-repo test suites in a container.
-- **Single-Commit Scope:** Analysis evaluates the selected commit/branch head rather than multi-commit PR ranges unless a specific commit SHA is supplied.
+- **Live Deployment:** [https://deployguard-six.vercel.app](https://deployguard-six.vercel.app/)
+- *(Add screenshots of the Dashboard, New Scan, and Assessment Report to `docs/screenshots/` before final submission.)*
 
 ---
 
 ## AI Development Experience & Code0 Activities
 
-During development, the **Code0 (CodeZero) VS Code Extension (`frigga.code0`)** was used with OpenRouter (`Auto (free)`) inside VS Code. Every suggested change was reviewed in diff view and independently verified via automated tests (`npm test`) and production frontend builds (`npm run build:client`).
+During development, the **Code0 (CodeZero) VS Code Extension (`frigga.code0`)** was used inside VS Code. Rather than accepting suggestions blindly, every change was inspected via `git diff`, evaluated for edge cases, and verified with `npm test` and `npm run build:client`.
 
 ### Activity 1: Commit SHA Hexadecimal Validation (`server/src/routes/assessments.js`)
-- **Task performed using Code0:** Asked CodeZero to update `analyzeSchema` so `commitSha` (when provided and non-empty) must be 7–40 hexadecimal characters while keeping empty/optional values valid.
-- **Suggestions/changes provided:** CodeZero added a Zod `.refine()` check on `commitSha` using `/^[0-9a-fA-F]{7,40}$/` while allowing `undefined` and `''`.
-- **Independently verified:** Inspected the `git diff` on `server/src/routes/assessments.js` to confirm optional `commitSha` behavior was preserved for branch-head scans and ran `npm test` (`10/10` passing).
-- **Final outcome:** Accepted and committed; invalid commit SHAs now fail fast with a `400 Validation failed` response.
+- **Task performed using Code0:** Used CodeZero to tighten `analyzeSchema` so `commitSha` (when provided and non-empty) must be 7–40 hexadecimal characters while still allowing optional empty strings for branch-head scans.
+- **Suggestions/changes provided:** CodeZero added a Zod `.refine()` check on `commitSha` matching `/^[0-9a-fA-F]{7,40}$/` when non-empty.
+- **Independently verified:** Inspected the diff to verify branch-head scans without a SHA remained valid and ran `npm test` to confirm all validation and API tests passed.
+- **Final outcome:** Accepted and committed; malformed commit SHAs now fail fast with a `400 Validation failed` response.
 
 ### Activity 2: Major Dependency Version Bump Detection (`server/src/services/analyzers/dependencyAnalyzer.js` & `server/tests/riskEngine.test.js`)
-- **Task performed using Code0:** Asked CodeZero to inspect `package.json` `patch` diffs in `analyzeDependencies` and flag major version upgrades as a `high` severity finding, along with unit tests.
-- **Suggestions/changes provided:** CodeZero added `hasMajorVersionUpgrade(patch)` (+25 raw points, `high` severity) and added 3 unit tests in `server/tests/riskEngine.test.js` covering major bumps, minor bumps, and missing patches.
-- **Independently verified:** Reviewed the implementation and ran `npm test` (`8/8` unit tests in `riskEngine.test.js` passed). Also noted during review that `hasMajorVersionUpgrade` compares `maxAdded > minRemoved` across added/removed version lines in the patch rather than pairing by package name—documented as a heuristic trade-off.
-- **Final outcome:** Accepted and committed; major upgrades like `"^14.0.0"` → `"^17.2.0"` now trigger a `high` severity finding.
+- **Task performed using Code0:** Asked CodeZero to inspect `package.json` patch diffs in `analyzeDependencies` and flag major version upgrades as a `high` severity finding with unit tests.
+- **Suggestions/changes provided:** CodeZero added `hasMajorVersionUpgrade(patch)` (`+25` raw points, `high` severity) and added 3 unit tests in `riskEngine.test.js`.
+- **Independently verified:** Reviewed the implementation and noticed a subtle edge case: the initial helper compared `maxAdded > minRemoved` across *all* version lines in a patch, which could falsely flag swapping two unrelated packages (e.g., removing `lodash ^4` and adding `zod ^5`). Refactored it to match versions **per package name** and added a regression test in `riskEngine.test.js`.
+- **Final outcome:** Verified `9/9` unit tests passing in `riskEngine.test.js`; major upgrades on the same package are flagged accurately without false positives.
 
 ### Activity 3: Detailed Findings Severity Filter (`client/src/pages/ReportPage.jsx`)
 - **Task performed using Code0:** Asked CodeZero to add severity filter buttons (`All`, `Critical/High`, `Medium/Low`) above the Detailed Risk Findings list on the report page.
-- **Suggestions/changes provided:** CodeZero added `severityFilter` React state, a `filterFindings` helper, and filter toggle buttons in `client/src/pages/ReportPage.jsx`.
-- **Independently verified:** Reviewed the diff in `ReportPage.jsx` to confirm all three filter states map cleanly to `critical`/`high` and `medium`/`low` severities, and verified the production bundle with `npm run build:client` (`vite build` succeeded in 591ms).
-- **Final outcome:** Accepted and committed; users can interactively filter findings by severity on the report page.
-
+- **Suggestions/changes provided:** CodeZero added `severityFilter` state, a `filterFindings` helper, and interactive filter buttons in `client/src/pages/ReportPage.jsx`.
+- **Independently verified:** Checked the rendered UI and filter logic for all severity levels, aligned styling with the light-mode DevOps theme, and verified the production bundle with `npm run build:client`.
+- **Final outcome:** Accepted and deployed; users can filter findings by severity directly on the live report page.

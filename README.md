@@ -115,23 +115,23 @@ Tests run against an isolated `mongodb-memory-server` instance via Vitest + Supe
 
 ## AI Development Experience & Code0 Activities
 
-> **Note for Submission:** Document 3–5 real development activities performed using the **Code0 VS Code Extension (`frigga.code0`)** below after completing them in VS Code.
+During development, the **Code0 (CodeZero) VS Code Extension (`frigga.code0`)** was used with OpenRouter (`Auto (free)`) inside VS Code. Every suggested change was reviewed in diff view and independently verified via automated tests (`npm test`) and production frontend builds (`npm run build:client`).
 
-### Activity 1: [e.g., Input Validation Refinement with Zod]
-- **Task performed using Code0:**
-- **Suggestions/changes provided:**
-- **Independently verified:**
-- **Final outcome:**
+### Activity 1: Commit SHA Hexadecimal Validation (`server/src/routes/assessments.js`)
+- **Task performed using Code0:** Asked CodeZero to update `analyzeSchema` so `commitSha` (when provided and non-empty) must be 7–40 hexadecimal characters while keeping empty/optional values valid.
+- **Suggestions/changes provided:** CodeZero added a Zod `.refine()` check on `commitSha` using `/^[0-9a-fA-F]{7,40}$/` while allowing `undefined` and `''`.
+- **Independently verified:** Inspected the `git diff` on `server/src/routes/assessments.js` to confirm optional `commitSha` behavior was preserved for branch-head scans and ran `npm test` (`10/10` passing).
+- **Final outcome:** Accepted and committed; invalid commit SHAs now fail fast with a `400 Validation failed` response.
 
-### Activity 2: [e.g., Risk Analyzer Edge-Case Handling]
-- **Task performed using Code0:**
-- **Suggestions/changes provided:**
-- **Independently verified:**
-- **Final outcome:**
+### Activity 2: Major Dependency Version Bump Detection (`server/src/services/analyzers/dependencyAnalyzer.js` & `server/tests/riskEngine.test.js`)
+- **Task performed using Code0:** Asked CodeZero to inspect `package.json` `patch` diffs in `analyzeDependencies` and flag major version upgrades as a `high` severity finding, along with unit tests.
+- **Suggestions/changes provided:** CodeZero added `hasMajorVersionUpgrade(patch)` (+25 raw points, `high` severity) and added 3 unit tests in `server/tests/riskEngine.test.js` covering major bumps, minor bumps, and missing patches.
+- **Independently verified:** Reviewed the implementation and ran `npm test` (`8/8` unit tests in `riskEngine.test.js` passed). Also noted during review that `hasMajorVersionUpgrade` compares `maxAdded > minRemoved` across added/removed version lines in the patch rather than pairing by package name—documented as a heuristic trade-off.
+- **Final outcome:** Accepted and committed; major upgrades like `"^14.0.0"` → `"^17.2.0"` now trigger a `high` severity finding.
 
-### Activity 3: [e.g., Unit & API Integration Test Generation]
-- **Task performed using Code0:**
-- **Suggestions/changes provided:**
-- **Independently verified:**
-- **Final outcome:**
+### Activity 3: Detailed Findings Severity Filter (`client/src/pages/ReportPage.jsx`)
+- **Task performed using Code0:** Asked CodeZero to add severity filter buttons (`All`, `Critical/High`, `Medium/Low`) above the Detailed Risk Findings list on the report page.
+- **Suggestions/changes provided:** CodeZero added `severityFilter` React state, a `filterFindings` helper, and filter toggle buttons in `client/src/pages/ReportPage.jsx`.
+- **Independently verified:** Reviewed the diff in `ReportPage.jsx` to confirm all three filter states map cleanly to `critical`/`high` and `medium`/`low` severities, and verified the production bundle with `npm run build:client` (`vite build` succeeded in 591ms).
+- **Final outcome:** Accepted and committed; users can interactively filter findings by severity on the report page.
 

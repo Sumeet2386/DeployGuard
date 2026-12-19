@@ -22,7 +22,15 @@ const analyzeSchema = z
     repoInput: z.string().trim().optional(),
     presetId: z.enum(['payment-hotfix-risky', 'safe-ui-release']).optional(),
     branch: z.string().trim().max(100).optional(),
-    commitSha: z.string().trim().max(100).optional(),
+    commitSha: z
+      .string()
+      .trim()
+      .max(100)
+      .optional()
+      .refine(
+        (val) => val === undefined || val === '' || /^[0-9a-fA-F]{7,40}$/.test(val),
+        { message: 'commitSha must be 7 to 40 hexadecimal characters' }
+      ),
     environment: z.enum(['development', 'staging', 'production']).default('production'),
     rollbackPlanProvided: z.boolean().default(false),
     rollbackNotes: z.string().trim().max(1000).default(''),

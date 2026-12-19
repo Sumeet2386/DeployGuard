@@ -21,6 +21,14 @@ export function ReportPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [severityFilter, setSeverityFilter] = useState('all');
+
+  const filterFindings = (findings) => {
+    if (severityFilter === 'all') return findings;
+    if (severityFilter === 'critical-high') return findings.filter(f => f.severity !== 'low');
+    if (severityFilter === 'medium-low') return findings.filter(f => f.severity !== 'high');
+    return findings;
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -173,6 +181,52 @@ export function ReportPage() {
         </section>
       </div>
 
+      {/* Severity filter buttons */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+        <button
+          onClick={() => setSeverityFilter('all')}
+          style={{
+            padding: '6px 14px',
+            borderRadius: 6,
+            border: severityFilter === 'all' ? '2px solid #3b82f6' : '2px solid var(--border)',
+            background: severityFilter === 'all' ? '#3b82f6' : 'transparent',
+            color: severityFilter === 'all' ? '#fff' : 'var(--text)',
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          All
+        </button>
+        <button
+          onClick={() => setSeverityFilter('critical-high')}
+          style={{
+            padding: '6px 14px',
+            borderRadius: 6,
+            border: severityFilter === 'critical-high' ? '2px solid #ef4444' : '2px solid var(--border)',
+            background: severityFilter === 'critical-high' ? '#ef4444' : 'transparent',
+            color: severityFilter === 'critical-high' ? '#fff' : 'var(--text)',
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          Critical/High
+        </button>
+        <button
+          onClick={() => setSeverityFilter('medium-low')}
+          style={{
+            padding: '6px 14px',
+            borderRadius: 6,
+            border: severityFilter === 'medium-low' ? '2px solid #f59e0b' : '2px solid var(--border)',
+            background: severityFilter === 'medium-low' ? '#f59e0b' : 'transparent',
+            color: severityFilter === 'medium-low' ? '#fff' : 'var(--text)',
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          Medium/Low
+        </button>
+      </div>
+
       {/* 6 Analyzer Cards */}
       <section style={{ marginBottom: 20 }}>
         <h2 style={{ fontSize: 18, marginBottom: 12 }}>6-Point Release Analysis</h2>
@@ -197,6 +251,52 @@ export function ReportPage() {
         <WhatIfSimulator assessment={assessment} />
       </div>
 
+      {/* Severity filter buttons */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+        <button
+          onClick={() => setSeverityFilter('all')}
+          style={{
+            padding: '6px 14px',
+            borderRadius: 6,
+            border: severityFilter === 'all' ? '2px solid #3b82f6' : '2px solid var(--border)',
+            background: severityFilter === 'all' ? '#3b82f6' : 'transparent',
+            color: severityFilter === 'all' ? '#fff' : 'var(--text)',
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          All
+        </button>
+        <button
+          onClick={() => setSeverityFilter('critical-high')}
+          style={{
+            padding: '6px 14px',
+            borderRadius: 6,
+            border: severityFilter === 'critical-high' ? '2px solid #ef4444' : '2px solid var(--border)',
+            background: severityFilter === 'critical-high' ? '#ef4444' : 'transparent',
+            color: severityFilter === 'critical-high' ? '#fff' : 'var(--text)',
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          Critical/High
+        </button>
+        <button
+          onClick={() => setSeverityFilter('medium-low')}
+          style={{
+            padding: '6px 14px',
+            borderRadius: 6,
+            border: severityFilter === 'medium-low' ? '2px solid #f59e0b' : '2px solid var(--border)',
+            background: severityFilter === 'medium-low' ? '#f59e0b' : 'transparent',
+            color: severityFilter === 'medium-low' ? '#fff' : 'var(--text)',
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          Medium/Low
+        </button>
+      </div>
+
       {/* Detailed Findings */}
       {assessment.findings.length > 0 && (
         <section className="card">
@@ -204,36 +304,36 @@ export function ReportPage() {
             Detailed Risk Findings ({assessment.findings.length})
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {assessment.findings.map((f) => (
-              <div
-                key={f.id}
-                style={{
-                  padding: 14,
-                  borderRadius: 8,
-                  background: 'var(--bg-elevated)',
-                  border: '1px solid var(--border)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
-                  <strong>{f.title}</strong>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <span className="badge badge-neutral">{f.severity.toUpperCase()}</span>
-                    <span className="badge badge-neutral">+{f.points} pts</span>
+            {filterFindings(assessment.findings).map((f) => (
+                <div
+                  key={f.id}
+                  style={{
+                    padding: 14,
+                    borderRadius: 8,
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--border)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
+                    <strong>{f.title}</strong>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <span className="badge badge-neutral">{f.severity.toUpperCase()}</span>
+                      <span className="badge badge-neutral">+{f.points} pts</span>
+                    </div>
                   </div>
-                </div>
-                <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 6 }}>
-                  {f.description}
-                </p>
-                {f.affectedFiles?.length > 0 && (
-                  <p style={{ fontSize: 12, color: '#93c5fd', marginBottom: 6 }}>
-                    Files: {f.affectedFiles.join(', ')}
+                  <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 6 }}>
+                    {f.description}
                   </p>
-                )}
-                <p style={{ fontSize: 13, color: '#6ee7b7' }}>
-                  Recommendation: {f.recommendation}
-                </p>
-              </div>
-            ))}
+                  {f.affectedFiles?.length > 0 && (
+                    <p style={{ fontSize: 12, color: '#93c5fd', marginBottom: 6 }}>
+                      Files: {f.affectedFiles.join(', ')}
+                    </p>
+                  )}
+                  <p style={{ fontSize: 13, color: '#6ee7b7' }}>
+                    Recommendation: {f.recommendation}
+                  </p>
+                </div>
+              ))}
           </div>
         </section>
       )}

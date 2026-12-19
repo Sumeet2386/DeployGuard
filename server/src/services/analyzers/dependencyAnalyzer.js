@@ -1,3 +1,34 @@
+const MAJOR_VERSION_REGEX = /(\^|~)(\d+)\.(\d+)/;
+
+function hasMajorVersionUpgrade(patch) {
+  if (!patch) return false;
+  // Look for a pattern like "+ \"name\": \"^14.0.0\"" followed by "- \"name\": \"^17.0.0\""
+  // or any addition of a major version bump (^N.M -> ^(N+1).M)
+  const additions = patch.split('\n').filter((line) => line.startsWith('+') && !line.startsWith('+++'));
+  const removals = patch.split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---'));
+
+  const addedVersions = additions
+    .map((line) => {
+      const m = line.match(MAJOR_VERSION_REGEX);
+      return m ? parseInt(m[2], 10) : null;
+    })
+    .filter((v) => v !== null);
+
+  const removedVersions = removals
+    .map((line) => {
+      const m = line.match(MAJOR_VERSION_REGEX);
+      return m ? parseInt(m[2], 10) : null;
+    })
+    .filter((v) => v !== null);
+
+  if (addedVersions.length === 0 || removedVersions.length === 0) return false;
+
+  // Flag if any added version is strictly greater than any removed version (major bump)
+  const maxAdded = Math.max(...addedVersions);
+  const minRemoved = Math.min(...removedVersions);
+  return maxAdded > minRemoved;
+}
+
 export function analyzeDependencies({ files = [] }) {
   const findings = [];
   const manifestFiles = files.filter((f) =>
@@ -23,6 +54,25 @@ export function analyzeDependencies({ files = [] }) {
         recommendation:
           'Run `npm audit`, verify changelog for major dependency bumps, and test cold install in staging.',
       });
+
+      // Check for major version upgrades in package.json patches
+      for (const fileObj of manifestFiles) {
+        if (!/package\.json/i.test(fileObj.filename)) continue;
+        if (hasMajorVersionUpgrade(fileObj.patch)) {
+          findings.push({
+            id: 'deps-major-version-upgrade',
+            category: 'dependencies',
+            severity: 'high',
+            title: 'Major dependency version upgrade detected',
+            description:
+              'A major dependency version was upgraded (e.g., ^14.x to ^17.x), which may introduce breaking changes.',
+            points: 25,
+            affectedFiles: [fileObj.filename],
+            recommendation:
+              'Review the changelog for the upgraded dependency, run compatibility tests, and verify no breaking changes in production.',
+          });
+        }
+      }
     }
 
     if (hasMajorOrPackageJson && !hasLockfile && files.length > 1) {

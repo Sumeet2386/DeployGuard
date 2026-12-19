@@ -1,0 +1,243 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Copy,
+  Check,
+  Cpu,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Layers,
+} from 'lucide-react';
+import { api } from '../api/client.js';
+import { DecisionBadge } from '../components/DecisionBadge.jsx';
+import { RiskGauge } from '../components/RiskGauge.jsx';
+import { WhatIfSimulator } from '../components/WhatIfSimulator.jsx';
+
+export function ReportPage() {
+  const { id } = useParams();
+  const [assessment, setAssessment] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    api
+      .getAssessment(id)
+      .then((data) => setAssessment(data.assessment))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  const copyMarkdownReport = async () => {
+    if (!assessment) return;
+    const lines = [
+      `## DeployGuard Risk Report — ${assessment.repoFullName}`,
+      `- **Decision:** ${assessment.decision}`,
+      `- **Risk Score:** ${assessment.riskScore}/100`,
+      `- **Branch / Environment:** \`${assessment.branch}\` (${assessment.environment})`,
+      `- **Commit:** \`${assessment.commitSha.slice(0, 7)}\` — ${assessment.commitMessage}`,
+      '',
+      `### Summary`,
+      assessment.aiExplanation,
+      '',
+      `### Recommendations`,
+      ...(assessment.recommendations.length > 0
+        ? assessment.recommendations.map((r) => `- ${r}`)
+        : ['- No blockers detected.']),
+    ];
+    await navigator.clipboard.writeText(lines.join('\n'));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  if (loading) {
+    return (
+      <main className="container" style={{ paddingTop: 40 }}>
+        <div className="card">Loading deployment risk report...</div>
+      </main>
+    );
+  }
+
+  if (error || !assessment) {
+    return (
+      <main className="container" style={{ paddingTop: 40 }}>
+        <div className="alert-error">{error || 'Assessment not found'}</div>
+      </main>
+    );
+  }
+
+  const StatusIcon = ({ status }) => {
+    if (status === 'pass') return <CheckCircle2 size={18} color="#10b981" />;
+    if (status === 'warn') return <AlertTriangle size={18} color="#f59e0b" />;
+    return <XCircle size={18} color="#ef4444" />;
+  };
+
+  return (
+    <main className="container" style={{ paddingTop: 28, paddingBottom: 64 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+          marginBottom: 20,
+        }}
+      >
+        <Link to="/dashboard" className="btn btn-secondary">
+          <ArrowLeft size={16} /> Back to Dashboard
+        </Link>
+        <button onClick={copyMarkdownReport} className="btn btn-secondary">
+          {copied ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
+          {copied ? 'Copied Markdown!' : 'Copy Markdown Report'}
+        </button>
+      </div>
+
+      {/* Header Score & Decision Card */}
+      <section className="card" style={{ marginBottom: 20 }}>
+        <div className="grid-2" style={{ alignItems: 'center' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <DecisionBadge decision={assessment.decision} />
+              <span className="badge badge-neutral">{assessment.environment}</span>
+              <span className="badge badge-neutral">{assessment.branch}</span>
+            </div>
+            <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4 }}>
+              {assessment.repoFullName}
+            </h1>
+            <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
+              Commit <code>{assessment.commitSha.slice(0, 7)}</code> · {assessment.commitMessage || 'No commit message'}
+            </p>
+            <p style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 6 }}>
+              {assessment.changeStats?.filesChanged ?? 0} files changed (+
+              {assessment.changeStats?.additions ?? 0} / -{assessment.changeStats?.deletions ?? 0})
+              {assessment.scoreDelta !== null && (
+                <span style={{ marginLeft: 10, fontWeight: 600 }}>
+                  · Delta vs. previous scan:{' '}
+                  <span style={{ color: assessment.scoreDelta <= 0 ? '#34d399' : '#f87171' }}>
+                    {assessment.scoreDelta > 0 ? `+${assessment.scoreDelta}` : assessment.scoreDelta}
+                  </span>
+                </span>
+              )}
+            </p>
+          </div>
+          <RiskGauge score={assessment.riskScore} decision={assessment.decision} />
+        </div>
+      </section>
+
+      {/* AI Explanation + Impacted Components */}
+      <div className="grid-2" style={{ marginBottom: 20 }}>
+        <section className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Cpu size={18} color="#3b82f6" />
+              <h2 style={{ fontSize: 17 }}>Risk Explanation</h2>
+            </div>
+            <span className="badge badge-neutral">{assessment.aiSource}</span>
+          </div>
+          <p style={{ fontSize: 14, color: 'var(--text)' }}>{assessment.aiExplanation}</p>
+        </section>
+
+        <section className="card">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+            <Layers size={18} color="#3b82f6" />
+            <h2 style={{ fontSize: 17 }}>Impacted Components</h2>
+          </div>
+          {assessment.impactedComponents?.length > 0 ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+              {assessment.impactedComponents.map((comp) => (
+                <span key={comp} className="badge badge-neutral">
+                  {comp}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>No components mapped.</p>
+          )}
+
+          <h3 style={{ fontSize: 14, marginBottom: 6, color: 'var(--text-muted)' }}>
+            Recommended Actions
+          </h3>
+          {assessment.recommendations?.length > 0 ? (
+            <ul style={{ paddingLeft: 18, fontSize: 13, color: 'var(--text)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {assessment.recommendations.map((rec, i) => (
+                <li key={i}>{rec}</li>
+              ))}
+            </ul>
+          ) : (
+            <p style={{ fontSize: 13, color: '#34d399' }}>All checks passed. Ready to deploy.</p>
+          )}
+        </section>
+      </div>
+
+      {/* 6 Analyzer Cards */}
+      <section style={{ marginBottom: 20 }}>
+        <h2 style={{ fontSize: 18, marginBottom: 12 }}>6-Point Release Analysis</h2>
+        <div className="grid-3">
+          {assessment.analyzers.map((item) => (
+            <div key={item.category} className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ fontWeight: 600, fontSize: 15 }}>{item.label}</span>
+                <StatusIcon status={item.status} />
+              </div>
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 8 }}>
+                {item.summary}
+              </p>
+              <span className="badge badge-neutral">+{item.scoreContribution} raw risk pts</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* What-If Simulator */}
+      <div style={{ marginBottom: 20 }}>
+        <WhatIfSimulator assessment={assessment} />
+      </div>
+
+      {/* Detailed Findings */}
+      {assessment.findings.length > 0 && (
+        <section className="card">
+          <h2 style={{ fontSize: 18, marginBottom: 14 }}>
+            Detailed Risk Findings ({assessment.findings.length})
+          </h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {assessment.findings.map((f) => (
+              <div
+                key={f.id}
+                style={{
+                  padding: 14,
+                  borderRadius: 8,
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
+                  <strong>{f.title}</strong>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <span className="badge badge-neutral">{f.severity.toUpperCase()}</span>
+                    <span className="badge badge-neutral">+{f.points} pts</span>
+                  </div>
+                </div>
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 6 }}>
+                  {f.description}
+                </p>
+                {f.affectedFiles?.length > 0 && (
+                  <p style={{ fontSize: 12, color: '#93c5fd', marginBottom: 6 }}>
+                    Files: {f.affectedFiles.join(', ')}
+                  </p>
+                )}
+                <p style={{ fontSize: 13, color: '#6ee7b7' }}>
+                  Recommendation: {f.recommendation}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
+

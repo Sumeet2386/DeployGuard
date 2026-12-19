@@ -1,0 +1,22 @@
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+export const env = {
+  port: Number(process.env.PORT) || 5000,
+  nodeEnv: process.env.NODE_ENV || 'development',
+  mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/deployguard',
+  jwtSecret: process.env.JWT_SECRET || 'deployguard-dev-secret-change-in-prod',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  githubClientId: process.env.GITHUB_CLIENT_ID || '',
+  githubClientSecret: process.env.GITHUB_CLIENT_SECRET || '',
+  githubCallbackUrl:
+    process.env.GITHUB_CALLBACK_URL || 'http://localhost:5000/api/github/callback',
+  openaiApiKey: process.env.OPENAI_API_KEY || '',
+  openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+};
+
+export const isGitHubOAuthConfigured = () =>
+  Boolean(env.githubClientId && env.githubClientSecret);
+

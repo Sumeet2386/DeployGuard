@@ -4,9 +4,11 @@ import { z } from 'zod';
 import { User } from '../models/User.js';
 import { protect, signToken } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 const router = express.Router();
+const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80),
@@ -29,7 +31,7 @@ function formatUser(user) {
   };
 }
 
-router.post('/register', validate(registerSchema), async (req, res, next) => {
+router.post('/register', authLimiter, validate(registerSchema), async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
     const existing = await User.findOne({ email });
@@ -52,7 +54,7 @@ router.post('/register', validate(registerSchema), async (req, res, next) => {
   }
 });
 
-router.post('/login', validate(loginSchema), async (req, res, next) => {
+router.post('/login', authLimiter, validate(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const user = await User.findOne({ email }).select('+passwordHash +githubAccessToken');

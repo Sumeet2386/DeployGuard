@@ -32,6 +32,11 @@ export function errorHandler(err, _req, res, _next) {
     message = 'Invalid or expired authentication token';
   }
 
+  if (statusCode === 500 && process.env.NODE_ENV === 'production' && !err.isOperational) {
+    message = 'Internal server error';
+    details = null;
+  }
+
   res.status(statusCode).json({
     success: false,
     error: {

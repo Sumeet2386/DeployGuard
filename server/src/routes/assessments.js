@@ -6,6 +6,7 @@ import { User } from '../models/User.js';
 import { protect } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { decryptSecret } from '../utils/crypto.js';
 import {
   fetchReleaseContext,
   parseRepoIdentifier,
@@ -90,7 +91,7 @@ router.post('/analyze', validate(analyzeSchema), async (req, res, next) => {
     }
 
     const targetRepo = repoInput || project?.repoFullName;
-    const effectiveToken = githubToken || user?.githubAccessToken || '';
+    const effectiveToken = githubToken || decryptSecret(user?.githubAccessToken || '');
     const releaseContext = await fetchReleaseContext({
       repoInput: targetRepo,
       branch: branch || project?.defaultBranch || '',

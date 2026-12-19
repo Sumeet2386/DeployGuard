@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { protect } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { decryptSecret, encryptSecret } from '../utils/crypto.js';
 import {
   fetchRepositoryBranches,
   fetchUserRepositories,
@@ -98,7 +99,7 @@ router.get('/callback', async (req, res, next) => {
     const ghUser = await userResp.json();
 
     await User.findByIdAndUpdate(state, {
-      githubAccessToken: tokenData.access_token,
+      githubAccessToken: encryptSecret(tokenData.access_token),
       githubUsername: ghUser.login || '',
     });
 
@@ -125,7 +126,7 @@ router.post('/token', protect, validate(tokenSchema), async (req, res, next) => 
 
     const ghUser = await ghResp.json();
     await User.findByIdAndUpdate(req.user._id, {
-      githubAccessToken: token,
+      githubAccessToken: encryptSecret(token),
       githubUsername: ghUser.login || '',
     });
 
@@ -156,7 +157,7 @@ router.delete('/token', protect, async (req, res, next) => {
 router.get('/repos', protect, async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select('+githubAccessToken');
-    const repos = await fetchUserRepositories(user?.githubAccessToken || '');
+    const repos = await fetchUserRepositories(decryptSecret(user?.githubAccessToken || ''));
     return res.json({ success: true, data: { repos } });
   } catch (err) {
     return next(err);
@@ -168,7 +169,7 @@ router.get('/branches', protect, validate(branchesQuerySchema, 'query'), async (
     const user = await User.findById(req.user._id).select('+githubAccessToken');
     const branches = await fetchRepositoryBranches(
       req.query.repo,
-      user?.githubAccessToken || ''
+      decryptSecret(user?.githubAccessToken || '')
     );
     return res.json({ success: true, data: { branches } });
   } catch (err) {

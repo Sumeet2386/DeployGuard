@@ -112,14 +112,22 @@ describe('DeployGuard API Integration', () => {
     });
     expect(badReg.status).toBe(400);
 
-    // 2. Register User A
+    // 2. Register User A (must not auto-login; requires explicit login)
     const regA = await request(app).post('/api/auth/register').send({
       name: 'Engineer A',
       email: 'a@example.com',
       password: 'Password123!',
     });
     expect(regA.status).toBe(201);
-    const tokenA = regA.body.data.token;
+    expect(regA.body.data.token).toBeUndefined();
+
+    const loginA = await request(app).post('/api/auth/login').send({
+      email: 'a@example.com',
+      password: 'Password123!',
+    });
+    expect(loginA.status).toBe(200);
+    const tokenA = loginA.body.data.token;
+    expect(tokenA).toBeTruthy();
 
     // 3. Reject unauthenticated scan & project access
     expect((await request(app).get('/api/projects')).status).toBe(401);
@@ -147,19 +155,33 @@ describe('DeployGuard API Integration', () => {
         projectId,
         environment: 'production',
         rollbackPlanProvided: false,
+        githubToken: 'ghp_test_private_repo_token_12345',
       });
     expect(scanRes.status).toBe(201);
     const assessment = scanRes.body.data.assessment;
     expect(assessment.decision).toBe('Not Ready');
     expect(assessment.riskScore).toBeGreaterThanOrEqual(66);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/repos/acme-corp/checkout-service'),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer ghp_test_private_repo_token_12345',
+        }),
+      })
+    );
 
-    // 5. Register User B and verify strict per-user isolation
+    // 5. Register & login User B and verify strict per-user isolation
     const regB = await request(app).post('/api/auth/register').send({
       name: 'Engineer B',
       email: 'b@example.com',
       password: 'Password123!',
     });
-    const tokenB = regB.body.data.token;
+    expect(regB.status).toBe(201);
+    const loginB = await request(app).post('/api/auth/login').send({
+      email: 'b@example.com',
+      password: 'Password123!',
+    });
+    const tokenB = loginB.body.data.token;
 
     const projectsB = await request(app).get('/api/projects').set('Authorization', `Bearer ${tokenB}`);
     expect(projectsB.body.data.projects).toHaveLength(0);

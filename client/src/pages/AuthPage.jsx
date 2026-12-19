@@ -1,29 +1,43 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function AuthPage({ mode = 'login' }) {
   const isRegister = mode === 'register';
   const navigate = useNavigate();
+  const location = useLocation();
   const { loginWithPayload } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState(location.state?.notice || '');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setError('');
+    setNotice(location.state?.notice || '');
+  }, [mode, location.state]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     setLoading(true);
     try {
-      const data = isRegister
-        ? await api.register({ name, email, password })
-        : await api.login({ email, password });
-      loginWithPayload(data);
-      navigate('/dashboard');
+      if (isRegister) {
+        await api.register({ name, email, password });
+        navigate('/login', {
+          replace: true,
+          state: { notice: 'Account created! Please sign in with your credentials.' },
+        });
+      } else {
+        const data = await api.login({ email, password });
+        loginWithPayload(data);
+        navigate('/dashboard');
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -56,6 +70,12 @@ export function AuthPage({ mode = 'login' }) {
             ? 'Start tracking projects and evaluating deployment risks.'
             : 'Sign in to access your projects, assessment history, and release scans.'}
         </p>
+
+        {notice && (
+          <div className="alert-success" style={{ marginBottom: 16 }}>
+            {notice}
+          </div>
+        )}
 
         {error && (
           <div className="alert-error" style={{ marginBottom: 16 }}>

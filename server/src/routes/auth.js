@@ -39,11 +39,13 @@ router.post('/register', validate(registerSchema), async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await User.create({ name, email, passwordHash });
-    const token = signToken(user._id);
 
     return res.status(201).json({
       success: true,
-      data: { token, user: formatUser(user) },
+      data: {
+        user: formatUser(user),
+        message: 'Account created successfully. Please sign in to continue.',
+      },
     });
   } catch (err) {
     return next(err);

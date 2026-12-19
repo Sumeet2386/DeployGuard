@@ -20,6 +20,7 @@ const analyzeSchema = z
     projectId: z.string().trim().optional(),
     repoInput: z.string().trim().optional(),
     branch: z.string().trim().max(100).optional(),
+    githubToken: z.string().trim().max(255).optional(),
     commitSha: z
       .string()
       .trim()
@@ -63,6 +64,7 @@ router.post('/analyze', validate(analyzeSchema), async (req, res, next) => {
       projectId,
       repoInput,
       branch,
+      githubToken,
       commitSha,
       environment,
       rollbackPlanProvided,
@@ -80,11 +82,12 @@ router.post('/analyze', validate(analyzeSchema), async (req, res, next) => {
     }
 
     const targetRepo = repoInput || project?.repoFullName;
+    const effectiveToken = githubToken || user?.githubAccessToken || '';
     const releaseContext = await fetchReleaseContext({
       repoInput: targetRepo,
       branch: branch || project?.defaultBranch || '',
       commitSha: commitSha || '',
-      token: user?.githubAccessToken || '',
+      token: effectiveToken,
     });
 
     if (!project) {

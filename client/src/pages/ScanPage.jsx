@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Github, Play, KeyRound, CheckCircle2 } from 'lucide-react';
+import { Github, Play, KeyRound, CheckCircle2, Lock } from 'lucide-react';
 import { api } from '../api/client.js';
 
 export function ScanPage() {
@@ -26,6 +26,8 @@ export function ScanPage() {
   const [ghRepos, setGhRepos] = useState([]);
   const [patInput, setPatInput] = useState('');
   const [showPatBox, setShowPatBox] = useState(false);
+  const [isPrivateRepo, setIsPrivateRepo] = useState(false);
+  const [scanGithubToken, setScanGithubToken] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -109,6 +111,7 @@ export function ScanPage() {
         repoInput,
         branch: branch || undefined,
         commitSha: commitSha || undefined,
+        ...(isPrivateRepo && scanGithubToken ? { githubToken: scanGithubToken } : {}),
         environment,
         rollbackPlanProvided,
         rollbackNotes,
@@ -295,6 +298,46 @@ export function ScanPage() {
               placeholder="Latest commit on branch"
             />
           </div>
+        </div>
+
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 8,
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={isPrivateRepo}
+              onChange={(e) => setIsPrivateRepo(e.target.checked)}
+            />
+            <Lock size={15} color="#18181b" />
+            Private repository (requires GitHub Personal Access Token)
+          </label>
+          {isPrivateRepo && (
+            <div style={{ marginTop: 10 }}>
+              {ghStatus.connected && !scanGithubToken ? (
+                <p style={{ fontSize: 13, color: 'var(--ready)' }}>
+                  Using your connected GitHub token (@{ghStatus.githubUsername}). You can optionally paste a different token below:
+                </p>
+              ) : (
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>
+                  Paste a GitHub Personal Access Token with <code>repo</code> scope (or connect GitHub above):
+                </p>
+              )}
+              <input
+                className="input"
+                type="password"
+                required={!ghStatus.connected}
+                value={scanGithubToken}
+                onChange={(e) => setScanGithubToken(e.target.value)}
+                placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+              />
+            </div>
+          )}
         </div>
 
         <div

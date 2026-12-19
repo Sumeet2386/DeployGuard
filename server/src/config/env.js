@@ -6,7 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 export const env = {
-  port: Number(process.env.PORT) || 5001,
+  port: Number(process.env.PORT) || 5050,
   nodeEnv: process.env.NODE_ENV || 'development',
   mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/deployguard',
   jwtSecret: process.env.JWT_SECRET || 'deployguard-dev-secret-change-in-prod',
@@ -15,7 +15,7 @@ export const env = {
   githubClientId: process.env.GITHUB_CLIENT_ID || '',
   githubClientSecret: process.env.GITHUB_CLIENT_SECRET || '',
   githubCallbackUrl:
-    process.env.GITHUB_CALLBACK_URL || 'http://localhost:5001/api/github/callback',
+    process.env.GITHUB_CALLBACK_URL || 'http://localhost:5050/api/github/callback',
   openaiApiKey: process.env.OPENAI_API_KEY || '',
   openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
 };

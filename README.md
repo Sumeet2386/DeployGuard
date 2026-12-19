@@ -67,7 +67,7 @@ cp server/.env.example server/.env
 ```
 Edit `server/.env`:
 ```env
-PORT=5001
+PORT=5050
 MONGODB_URI=mongodb://localhost:27017/deployguard
 JWT_SECRET=your_strong_random_secret
 CLIENT_URL=http://localhost:5173
@@ -75,7 +75,7 @@ CLIENT_URL=http://localhost:5173
 # Optional: GitHub OAuth (public repo URLs and PATs work even if left blank)
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
-GITHUB_CALLBACK_URL=http://localhost:5001/api/github/callback
+GITHUB_CALLBACK_URL=http://localhost:5050/api/github/callback
 
 # Optional: OpenAI API Key (falls back to deterministic explainer if left blank)
 OPENAI_API_KEY=
@@ -88,7 +88,7 @@ OPENAI_API_KEY=
 Start the backend and frontend in separate terminals:
 
 ```bash
-# Terminal 1: Start Express API (http://localhost:5001)
+# Terminal 1: Start Express API (http://localhost:5050)
 npm run dev:server
 
 # Terminal 2: Start React Client (http://localhost:5173)

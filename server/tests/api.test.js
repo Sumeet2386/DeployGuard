@@ -103,6 +103,60 @@ describe('DeployGuard API Integration', () => {
     expect(res.body.service).toBe('deployguard-api');
   });
 
+  it('deletes project and its assessments when project is deleted', async () => {
+    // Register and login User A
+    const regA = await request(app).post('/api/auth/register').send({
+      name: 'Engineer A',
+      email: 'a@example.com',
+      password: 'Password123!',
+    });
+    expect(regA.status).toBe(201);
+
+    const loginA = await request(app).post('/api/auth/login').send({
+      email: 'a@example.com',
+      password: 'Password123!',
+    });
+    const tokenA = loginA.body.data.token;
+    expect(tokenA).toBeTruthy();
+
+    // Create project
+    const projRes = await request(app)
+      .post('/api/projects')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        name: 'Checkout Service',
+        repoInput: 'https://github.com/acme-corp/checkout-service',
+        environment: 'production',
+      });
+    expect(projRes.status).toBe(201);
+    const projectId = projRes.body.data.project._id;
+
+    // Create an assessment for this project
+    const scanRes = await request(app)
+      .post('/api/assessments/analyze')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        projectId,
+        environment: 'production',
+        rollbackPlanProvided: false,
+        githubToken: 'ghp_test_private_repo_token_12345',
+      });
+    expect(scanRes.status).toBe(201);
+    const assessmentId = scanRes.body.data.assessment._id;
+
+    // Delete the project
+    const deleteRes = await request(app).delete(`/api/projects/${projectId}`).set('Authorization', `Bearer ${tokenA}`);
+    expect(deleteRes.status).toBe(200);
+    expect(deleteRes.body.data.deletedId).toBe(projectId);
+
+    // Verify project and its assessment are deleted from MongoDB
+    const deletedProject = await Project.findById(projectId);
+    expect(deletedProject).toBeNull();
+
+    const deletedAssessment = await Assessment.findById(assessmentId);
+    expect(deletedAssessment).toBeNull();
+  });
+
   it('requires authentication, stores assessments per logged-in user, and isolates user data', async () => {
     // 1. Validation error on bad register payload
     const badReg = await request(app).post('/api/auth/register').send({

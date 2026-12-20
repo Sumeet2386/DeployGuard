@@ -170,9 +170,9 @@ This repository is pre-configured with [vercel.json](vercel.json) and [api/index
 ```bash
 npm test
 ```
-Runs **3 test suites (13 tests)** via **Vitest**, **Supertest**, and **`mongodb-memory-server`**:
+Runs **3 test suites (14 tests)** via **Vitest**, **Supertest**, and **`mongodb-memory-server`**:
 - `riskEngine.test.js` (9 tests): Repo URL parsing, `Ready`/`Conditional`/`Not Ready` scoring, environment multipliers, and per-package major version upgrade detection.
-- `api.test.js` (2 tests): Health check, registration-before-login flow, `401` unauthenticated rejection, private repo token forwarding, rollback re-scoring, and strict cross-user data isolation.
+- `api.test.js` (3 tests): Health check, registration-before-login flow, `401` unauthenticated rejection, private repo token forwarding, rollback re-scoring, cascade project/assessment deletion, and strict cross-user data isolation.
 - `security.test.js` (2 tests): AES-256-GCM encryption/decryption round-trips for stored GitHub tokens.
 
 ### Known Limitations
@@ -210,3 +210,9 @@ During development, the **Code0 (CodeZero) VS Code Extension (`frigga.code0`)** 
 - **Suggestions/changes provided:** CodeZero added `severityFilter` state, a `filterFindings` helper, and interactive filter buttons in `client/src/pages/ReportPage.jsx`.
 - **Independently verified:** Checked the rendered UI and filter logic for all severity levels, aligned styling with the light-mode DevOps theme, and verified the production bundle with `npm run build:client`.
 - **Final outcome:** Accepted and deployed; users can filter findings by severity directly on the live report page.
+
+### Activity 4: Cascade Project & Assessment Deletion Test (`server/tests/api.test.js`)
+- **Task performed using Code0:** Asked CodeZero to add an integration test verifying that deleting a project via `DELETE /api/projects/:id` also removes its associated assessments from MongoDB.
+- **Suggestions/changes provided:** CodeZero added a full end-to-end test in `server/tests/api.test.js` that registers/logs in a user, creates a project and assessment, calls `DELETE /api/projects/:id`, and asserts both `Project.findById` and `Assessment.findById` return `null`.
+- **Independently verified:** Inspected `git diff` across the workspace (catching and reverting an unrelated accidental removal in `ReportPage.jsx`) and ran `npm test` (`14/14` tests passing).
+- **Final outcome:** Accepted and committed; cascade deletion behavior is now covered by automated integration tests.

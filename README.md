@@ -1,9 +1,16 @@
 # DeployGuard — Intelligent Deployment Risk Assessment Platform
 
+[![DeployGuard CI](https://github.com/Sumeet2386/DeployGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/Sumeet2386/DeployGuard/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel)](https://deployguard-six.vercel.app/)
+[![Stack](https://img.shields.io/badge/Stack-MERN-10b981)](#technologies-used)
+
 **Live Application:** [https://deployguard-six.vercel.app](https://deployguard-six.vercel.app/)  
 **Repository:** [https://github.com/Sumeet2386/DeployGuard](https://github.com/Sumeet2386/DeployGuard)
 
 DeployGuard is a full-stack **MERN** pre-deployment release gate that evaluates whether a software release is safe to ship into production. Instead of only checking whether code compiles, DeployGuard inspects **code changes, CI/test runs, dependency upgrades, configuration changes, database migrations, and rollback readiness** to produce an environment-weighted `0–100` risk score, a clear `Ready / Conditional / Not Ready` decision, impacted component mapping, and actionable remediation guidance.
+
+### Quick Navigation
+[Problem & Approach](#problem-statement--engineering-approach) · [Features](#key-features) · [Architecture](#application-architecture) · [API Endpoints](#api-endpoints) · [Setup & Run](#installation--running-locally) · [Testing & Limitations](#testing--known-limitations) · [Screenshots](#screenshots--demonstration) · [Code0 Activities](#ai-development-experience--code0-activities)
 
 ---
 

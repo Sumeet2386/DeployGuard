@@ -185,7 +185,33 @@ Runs **3 test suites (14 tests)** via **Vitest**, **Supertest**, and **`mongodb-
 ## Screenshots & Demonstration
 
 - **Live Deployment:** [https://deployguard-six.vercel.app](https://deployguard-six.vercel.app/)
-- *(Add screenshots of the Dashboard, New Scan, and Assessment Report to `docs/screenshots/` before final submission.)*
+
+### 1. Landing Page & Release Gate Preview
+![DeployGuard Landing Page](docs/screenshots/01-landing.jpg)
+
+### 2. User Registration & Authentication
+Users register and explicitly sign in to access their isolated project and assessment workspace.
+![Create DeployGuard Account](docs/screenshots/02-auth.jpg)
+
+### 3. Deployment Risk Dashboard
+Displays registered repositories, aggregate risk metrics, and recent assessment history stored per user in MongoDB Atlas.
+![Deployment Risk Dashboard](docs/screenshots/03-dashboard.jpg)
+
+### 4. New Deployment Assessment
+Supports public GitHub repositories, private repositories via encrypted Personal Access Token / OAuth, target environment weighting, and rollback confirmation.
+![New Deployment Assessment](docs/screenshots/04-new-scan.jpg)
+
+### 5. Assessment Report — Score, Decision & Impacted Components
+Shows the `0–100` risk score, readiness decision, score delta, risk explanation, impacted components, and one-click **Re-scan Latest** / **Copy Markdown Report**.
+![Assessment Report Overview](docs/screenshots/05-report-overview.jpg)
+
+### 6. 6-Point Release Analysis & Rollback Documentation
+Breaks down Code Changes, Tests & CI, Dependencies, Configuration, DB Migrations, and Rollback Readiness, with inline rollback documentation and re-scoring.
+![6-Point Release Analysis](docs/screenshots/06-six-point-analysis.jpg)
+
+### 7. Detailed Risk Findings & Severity Filter
+Lists each finding with affected files, severity filtering (`All`, `Critical/High`, `Medium/Low`), and concrete remediation recommendations.
+![Detailed Risk Findings](docs/screenshots/07-detailed-findings.jpg)
 
 ---
 
